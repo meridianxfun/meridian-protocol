@@ -918,81 +918,138 @@ export function TokenDetailPage() {
           swapLogs.length === 0 ? (
             <p className="text-xs text-[#6B7280]">No swaps yet on this pool. Execute the first trade above.</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left">
-                <thead>
-                  <tr className="text-[11px] text-[#6B7280] border-b border-[#F0F1F4]">
-                    <th className="py-2 font-medium">Type</th>
-                    <th className="py-2 font-medium">USD</th>
-                    <th className="py-2 font-medium">{pairTicker}</th>
-                    <th className="py-2 font-medium">${token.symbol}</th>
-                    <th className="py-2 font-medium">Trader</th>
-                    <th className="py-2 font-medium">Time</th>
-                    <th className="py-2 font-medium text-right">Tx</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F0F1F4] font-mono">
-                  {[...swapLogs].reverse().slice(0, 25).map((s, idx) => (
-                    <tr key={`${s.txHash}-${idx}`}>
-                      <td className="py-2.5">
+            <>
+              {/* Mobile-optimized trade list (zero horizontal cramping) */}
+              <div className="sm:hidden divide-y divide-[#F0F1F4]">
+                {[...swapLogs].reverse().slice(0, 25).map((s, idx) => (
+                  <div key={`m-${s.txHash}-${idx}`} className="py-3 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-sans font-semibold ${
+                          className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-sans font-semibold ${
                             s.isBuy ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
                           }`}
                         >
                           {s.isBuy ? "Buy" : "Sell"}
                         </span>
-                      </td>
-                      <td className="py-2.5 text-[#0B0D12] font-semibold">
-                        {formatUsd(s.anchorAmount * anchorPriceUsd)}
-                      </td>
-                      <td className="py-2.5 text-[#0B0D12]">{s.anchorAmount.toFixed(4)}</td>
-                      <td className="py-2.5 text-[#0B0D12]">{formatCompact(s.tokenAmount)}</td>
-                      <td className="py-2.5 text-[#525866]">
-                        <a
-                          href={getExplorerUrl(selectedChainId, "address", s.trader)}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="hover:text-[#0B0D12] hover:underline"
-                        >
-                          {shortAddr(s.trader)}
-                        </a>
-                      </td>
-                      <td className="py-2.5 text-[#6B7280] font-sans text-[11px]">{formatAge(s.timestamp)}</td>
-                      <td className="py-2.5 text-right">
+                        <span className="font-mono text-xs font-semibold text-[#0B0D12] tabular-nums">
+                          {formatUsd(s.anchorAmount * anchorPriceUsd)}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2 font-mono text-[11px] text-[#525866] tabular-nums shrink-0">
+                        <span>{s.anchorAmount.toFixed(4)} {pairTicker}</span>
+                        <span className="opacity-40">·</span>
+                        <span className="text-[#0B0D12] font-medium">{formatCompact(s.tokenAmount)}</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[11px]">
+                      <a
+                        href={getExplorerUrl(selectedChainId, "address", s.trader)}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="font-mono text-[#6B7280] hover:text-[#0B0D12] hover:underline whitespace-nowrap"
+                      >
+                        {shortAddr(s.trader)}
+                      </a>
+                      <div className="flex items-center gap-3 shrink-0">
+                        <span className="text-[#6B7280] whitespace-nowrap">{formatAge(s.timestamp)}</span>
                         <a
                           href={getExplorerUrl(selectedChainId, "tx", s.txHash)}
                           target="_blank"
                           rel="noreferrer"
-                          className="text-emerald-700 hover:underline font-sans font-semibold"
+                          className="text-emerald-700 hover:underline font-semibold whitespace-nowrap"
                         >
                           View ↗
                         </a>
-                      </td>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Desktop / tablet structured table */}
+              <div className="hidden sm:block overflow-x-auto -mx-2 px-2">
+                <table className="w-full min-w-[600px] text-xs text-left">
+                  <thead>
+                    <tr className="text-[11px] text-[#6B7280] border-b border-[#F0F1F4]">
+                      <th className="py-2 pr-3 font-medium whitespace-nowrap">Type</th>
+                      <th className="py-2 px-3 font-medium text-right whitespace-nowrap">USD</th>
+                      <th className="py-2 px-3 font-medium text-right whitespace-nowrap">{pairTicker}</th>
+                      <th className="py-2 px-3 font-medium text-right whitespace-nowrap">${token.symbol}</th>
+                      <th className="py-2 px-3 font-medium whitespace-nowrap">Trader</th>
+                      <th className="py-2 px-3 font-medium whitespace-nowrap">Time</th>
+                      <th className="py-2 pl-3 font-medium text-right whitespace-nowrap">Tx</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-[#F0F1F4] font-mono tabular-nums">
+                    {[...swapLogs].reverse().slice(0, 25).map((s, idx) => (
+                      <tr key={`${s.txHash}-${idx}`}>
+                        <td className="py-2.5 pr-3 whitespace-nowrap">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-sans font-semibold ${
+                              s.isBuy ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
+                            }`}
+                          >
+                            {s.isBuy ? "Buy" : "Sell"}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-right text-[#0B0D12] font-semibold whitespace-nowrap">
+                          {formatUsd(s.anchorAmount * anchorPriceUsd)}
+                        </td>
+                        <td className="py-2.5 px-3 text-right text-[#0B0D12] whitespace-nowrap">
+                          {s.anchorAmount.toFixed(4)}
+                        </td>
+                        <td className="py-2.5 px-3 text-right text-[#0B0D12] whitespace-nowrap">
+                          {formatCompact(s.tokenAmount)}
+                        </td>
+                        <td className="py-2.5 px-3 text-[#525866] whitespace-nowrap">
+                          <a
+                            href={getExplorerUrl(selectedChainId, "address", s.trader)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="hover:text-[#0B0D12] hover:underline"
+                          >
+                            {shortAddr(s.trader)}
+                          </a>
+                        </td>
+                        <td className="py-2.5 px-3 text-[#6B7280] font-sans text-[11px] whitespace-nowrap">
+                          {formatAge(s.timestamp)}
+                        </td>
+                        <td className="py-2.5 pl-3 text-right whitespace-nowrap">
+                          <a
+                            href={getExplorerUrl(selectedChainId, "tx", s.txHash)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-emerald-700 hover:underline font-sans font-semibold"
+                          >
+                            View ↗
+                          </a>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )
         ) : holders.length === 0 ? (
           <p className="text-xs text-[#6B7280]">Loading holders from Ink Explorer...</p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
+          <div className="overflow-x-auto -mx-2 px-2">
+            <table className="w-full min-w-[420px] text-xs text-left">
               <thead>
                 <tr className="text-[11px] text-[#6B7280] border-b border-[#F0F1F4]">
-                  <th className="py-2 font-medium w-10">#</th>
-                  <th className="py-2 font-medium">Holder</th>
-                  <th className="py-2 font-medium text-right">Balance</th>
-                  <th className="py-2 font-medium text-right w-36">Share</th>
+                  <th className="py-2 pr-2 font-medium w-8 whitespace-nowrap">#</th>
+                  <th className="py-2 px-2 font-medium whitespace-nowrap">Holder</th>
+                  <th className="py-2 px-2 font-medium text-right whitespace-nowrap">Balance</th>
+                  <th className="py-2 pl-2 font-medium text-right w-32 whitespace-nowrap">Share</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#F0F1F4] font-mono">
+              <tbody className="divide-y divide-[#F0F1F4] font-mono tabular-nums">
                 {holders.slice(0, 25).map((h, idx) => (
                   <tr key={h.address}>
-                    <td className="py-2.5 text-[#6B7280]">{idx + 1}</td>
-                    <td className="py-2.5">
+                    <td className="py-2.5 pr-2 text-[#6B7280] whitespace-nowrap">{idx + 1}</td>
+                    <td className="py-2.5 px-2 whitespace-nowrap">
                       <div className="flex items-center gap-2">
                         <a
                           href={getExplorerUrl(selectedChainId, "address", h.address)}
@@ -1017,10 +1074,10 @@ export function TokenDetailPage() {
                         )}
                       </div>
                     </td>
-                    <td className="py-2.5 text-right text-[#0B0D12]">{formatCompact(h.balance)}</td>
-                    <td className="py-2.5 text-right">
+                    <td className="py-2.5 px-2 text-right text-[#0B0D12] whitespace-nowrap">{formatCompact(h.balance)}</td>
+                    <td className="py-2.5 pl-2 text-right whitespace-nowrap">
                       <div className="inline-flex items-center gap-2 justify-end">
-                        <div className="w-16 h-1.5 rounded-full bg-[#ECEEF2] overflow-hidden">
+                        <div className="w-12 sm:w-16 h-1.5 rounded-full bg-[#ECEEF2] overflow-hidden">
                           <div
                             className="h-full rounded-full bg-emerald-600"
                             style={{ width: `${Math.min(100, Math.max(1, h.pct))}%` }}
