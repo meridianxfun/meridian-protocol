@@ -1,21 +1,30 @@
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { WalletProvider } from "./context/WalletContext";
 import { LanguageProvider } from "./context/LanguageContext";
 import { Layout } from "./components/Layout";
 import { HomePage } from "./pages/HomePage";
-import { TokensPage } from "./pages/TokensPage";
-import { TokenDetailPage } from "./pages/TokenDetailPage";
-import { CreatePage } from "./pages/CreatePage";
-import { SwapPage } from "./pages/SwapPage";
-import { DeepXPage } from "./pages/DeepXPage";
-import { ProfilePage } from "./pages/ProfilePage";
-import { DocsPage } from "./pages/DocsPage";
-import { StakePage } from "./pages/StakePage";
-import { BurnPage } from "./pages/BurnPage";
-import { LeaderboardPage } from "./pages/LeaderboardPage";
-import { PoolsPage } from "./pages/PoolsPage";
-import { ToolsPage } from "./pages/ToolsPage";
+
+const TokensPage = lazy(() => import("./pages/TokensPage").then((m) => ({ default: m.TokensPage })));
+const TokenDetailPage = lazy(() => import("./pages/TokenDetailPage").then((m) => ({ default: m.TokenDetailPage })));
+const CreatePage = lazy(() => import("./pages/CreatePage").then((m) => ({ default: m.CreatePage })));
+const SwapPage = lazy(() => import("./pages/SwapPage").then((m) => ({ default: m.SwapPage })));
+const DeepXPage = lazy(() => import("./pages/DeepXPage").then((m) => ({ default: m.DeepXPage })));
+const ProfilePage = lazy(() => import("./pages/ProfilePage").then((m) => ({ default: m.ProfilePage })));
+const DocsPage = lazy(() => import("./pages/DocsPage").then((m) => ({ default: m.DocsPage })));
+const StakePage = lazy(() => import("./pages/StakePage").then((m) => ({ default: m.StakePage })));
+const BurnPage = lazy(() => import("./pages/BurnPage").then((m) => ({ default: m.BurnPage })));
+const LeaderboardPage = lazy(() => import("./pages/LeaderboardPage").then((m) => ({ default: m.LeaderboardPage })));
+const PoolsPage = lazy(() => import("./pages/PoolsPage").then((m) => ({ default: m.PoolsPage })));
+const ToolsPage = lazy(() => import("./pages/ToolsPage").then((m) => ({ default: m.ToolsPage })));
+
+function PageLoader() {
+  return (
+    <div className="w-full max-w-5xl mx-auto px-4 py-16 flex items-center justify-center">
+      <div className="w-6 h-6 rounded-full border-2 border-[#0B0D12]/20 border-t-[#059669] animate-spin" />
+    </div>
+  );
+}
 
 class ErrorBoundary extends React.Component<
   { children: React.ReactNode },
@@ -60,6 +69,7 @@ export default function App() {
         <WalletProvider>
           <BrowserRouter>
             <Layout>
+              <Suspense fallback={<PageLoader />}>
               <Routes>
                 <Route path="/" element={<HomePage />} />
                 <Route path="/tokens" element={<TokensPage />} />
@@ -78,6 +88,7 @@ export default function App() {
                 <Route path="/docs/:slug" element={<DocsPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
+              </Suspense>
             </Layout>
           </BrowserRouter>
         </WalletProvider>

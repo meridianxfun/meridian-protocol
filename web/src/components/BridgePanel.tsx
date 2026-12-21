@@ -414,7 +414,7 @@ export function BridgePanel() {
       } finally {
         if (!cancelled) setQuoting(false);
       }
-    }, 400);
+    }, 180);
 
     return () => {
       cancelled = true;

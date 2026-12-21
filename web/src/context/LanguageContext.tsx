@@ -27,6 +27,14 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+    if (lang === "zh" && !document.getElementById("meridian-cjk-fonts")) {
+      const link = document.createElement("link");
+      link.id = "meridian-cjk-fonts";
+      link.rel = "stylesheet";
+      link.href =
+        "https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;600;700&family=Noto+Serif+SC:wght@600;700&display=swap";
+      document.head.appendChild(link);
+    }
     try {
       localStorage.setItem("meridian-lang", lang);
     } catch {}

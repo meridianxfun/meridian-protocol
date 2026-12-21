@@ -114,7 +114,16 @@ interface CachedData {
   updatedAt: number;
 }
 
-const CACHE_TTL_MS = 20_000;
+function fetchJsonFast(url: string, timeoutMs = 2500): Promise<any> {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), timeoutMs);
+  return fetch(url, { signal: controller.signal })
+    .then((r) => (r.ok ? r.json() : null))
+    .catch(() => null)
+    .finally(() => clearTimeout(id));
+}
+
+const CACHE_TTL_MS = 12_000;
 const STORAGE_PREFIX = "meridian_launchpad_cache_v6_";
 const memCache = new Map<number, CachedData>();
 const inflightByChain = new Map<number, Promise<void>>();
@@ -233,9 +242,9 @@ export function useLaunchpadData() {
           const [anchorDexLists, rawTokens, rawVaults] = await Promise.all([
             Promise.all(
               anchorChunks.map((c) =>
-                fetch(`https://api.dexscreener.com/tokens/v1/ink/${c.join(",")}`)
-                  .then((r) => (r.ok ? r.json() : []))
-                  .catch(() => [])
+                fetchJsonFast(`https://api.dexscreener.com/tokens/v1/ink/${c.join(",")}`, 2200).then(
+                  (d) => (Array.isArray(d) ? d : [])
+                )
               )
             ),
             publicClient.readContract({
@@ -322,9 +331,7 @@ export function useLaunchpadData() {
             poolChunks.length > 0
               ? Promise.all(
                   poolChunks.map((c) =>
-                    fetch(`https://api.dexscreener.com/latest/dex/pairs/ink/${c.join(",")}`)
-                      .then((r) => (r.ok ? r.json() : null))
-                      .catch(() => null)
+                    fetchJsonFast(`https://api.dexscreener.com/latest/dex/pairs/ink/${c.join(",")}`, 2200)
                   )
                 )
               : Promise.resolve([]),
@@ -475,6 +482,10 @@ export function useLaunchpadData() {
 
   useEffect(() => {
     void fetchFresh(false);
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible") void fetchFresh(false);
+    }, 15_000);
+    return () => clearInterval(id);
   }, [fetchFresh]);
 
   const refresh = useCallback(() => fetchFresh(true), [fetchFresh]);
