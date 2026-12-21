@@ -481,24 +481,33 @@ export function PoolsPage() {
         setPositions([]);
         return;
       }
-      const idCalls = Array.from({ length: count }, (_, i) => ({
-        address: POSITION_MANAGER,
-        abi: NFPM_ABI,
-        functionName: "tokenOfOwnerByIndex" as const,
-        args: [userAddress, BigInt(i)] as const,
-      }));
-      const idRes = await publicClient.multicall({ contracts: idCalls, allowFailure: true });
-      const tokenIds = idRes
-        .filter((r) => r.status === "success")
-        .map((r) => r.result as bigint);
+      const idResults = await Promise.all(
+        Array.from({ length: count }, (_, i) =>
+          publicClient
+            .readContract({
+              address: POSITION_MANAGER,
+              abi: NFPM_ABI,
+              functionName: "tokenOfOwnerByIndex",
+              args: [userAddress, BigInt(i)],
+            })
+            .catch(() => null)
+        )
+      );
+      const tokenIds = idResults.filter((x): x is bigint => typeof x === "bigint");
 
-      const posCalls = tokenIds.map((id) => ({
-        address: POSITION_MANAGER,
-        abi: NFPM_ABI,
-        functionName: "positions" as const,
-        args: [id] as const,
-      }));
-      const posRes = await publicClient.multicall({ contracts: posCalls, allowFailure: true });
+      const posRes = await Promise.all(
+        tokenIds.map((id) =>
+          publicClient
+            .readContract({
+              address: POSITION_MANAGER,
+              abi: NFPM_ABI,
+              functionName: "positions",
+              args: [id],
+            })
+            .then((result) => ({ status: "success" as const, result }))
+            .catch(() => ({ status: "failure" as const, result: null }))
+        )
+      );
 
       const metaMap = new Map<string, { symbol: string; decimals: number }>();
       for (const tk of allTokens) {
@@ -554,8 +563,8 @@ export function PoolsPage() {
   }, [publicClient, userAddress, allTokens]);
 
   useEffect(() => {
-    if (tab === "positions") loadPositions();
-  }, [tab, loadPositions]);
+    if (userAddress) loadPositions();
+  }, [userAddress, tab, loadPositions]);
 
   // Import custom ERC-20 token in picker
   const handleImportCustom = async (addr: string) => {

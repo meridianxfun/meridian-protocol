@@ -10,6 +10,11 @@ export const inkMainnet = defineChain({
   blockExplorers: {
     default: { name: "Ink Explorer", url: "https://explorer.inkonchain.com" },
   },
+  contracts: {
+    multicall3: {
+      address: "0xcA11bde05977b3631167028862bE2a173976CA11",
+    },
+  },
 });
 
 export const inkSepolia = defineChain({
@@ -21,6 +26,11 @@ export const inkSepolia = defineChain({
   },
   blockExplorers: {
     default: { name: "Ink Sepolia Explorer", url: "https://explorer-sepolia.inkonchain.com" },
+  },
+  contracts: {
+    multicall3: {
+      address: "0xcA11bde05977b3631167028862bE2a173976CA11",
+    },
   },
   testnet: true,
 });
