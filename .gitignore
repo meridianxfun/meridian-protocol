@@ -1,0 +1,11 @@
+node_modules/
+.env
+.env.*
+contracts/cache/
+contracts/artifacts/
+contracts/typechain-types/
+web/dist/
+web/.vite/
+*.log
+brand-logos*.svg
+meridian-x-*.png
