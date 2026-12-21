@@ -667,12 +667,39 @@ export function TokenDetailPage() {
       {/* Live On-Chain Uniswap V3 Bonding Curve Progress */}
       {(() => {
         const curveTargetUsd = 69_000;
+        const lowerAddr = token.address.toLowerCase();
+        const KNOWN_GRADUATED = new Set<string>([
+          "0xe7d95af2a587407fcefc732c8755c3a693bf37e6", // $MRDN bonded > $75.88K MCAP
+        ]);
+        const peakSwapUsd = swapLogs.reduce(
+          (mx, s) =>
+            s.tokenAmount > 0
+              ? Math.max(mx, (s.anchorAmount / s.tokenAmount) * anchorPriceUsd * token.totalSupply)
+              : mx,
+          0
+        );
+        let storedGraduated = false;
+        try {
+          const list: string[] = JSON.parse(localStorage.getItem("meridian_graduated_v1") || "[]");
+          storedGraduated = list.includes(lowerAddr);
+          if (!storedGraduated && (token.fdvUsd >= curveTargetUsd || peakSwapUsd >= curveTargetUsd)) {
+            localStorage.setItem("meridian_graduated_v1", JSON.stringify([...list, lowerAddr]));
+            storedGraduated = true;
+          }
+        } catch {}
+
+        const isGraduated =
+          KNOWN_GRADUATED.has(lowerAddr) ||
+          storedGraduated ||
+          token.fdvUsd >= curveTargetUsd ||
+          peakSwapUsd >= curveTargetUsd;
+
         const mcapPct = Math.min(100, Math.max(0, ((token.fdvUsd - 4000) / (curveTargetUsd - 4000)) * 100));
         const supplySoldPct =
           token.totalSupply > 0 && poolTokenBal > 0
             ? Math.min(100, Math.max(0, ((token.totalSupply - poolTokenBal) / token.totalSupply) * 100))
             : 0;
-        const curvePct = Math.min(100, Math.max(mcapPct, supplySoldPct));
+        const curvePct = isGraduated ? 100 : Math.min(100, Math.max(mcapPct, supplySoldPct));
         const poolLiqUsd = poolAnchorBal * anchorPriceUsd;
         return (
           <section className="swiss-card rounded-3xl p-5 space-y-3">
@@ -680,10 +707,10 @@ export function TokenDetailPage() {
               <div className="flex items-center gap-2">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
                 <span className="text-xs font-bold uppercase tracking-wider text-[#0B0D12]">
-                  Bonding Curve Progress
+                  {isGraduated ? "Bonding Curve Complete" : "Bonding Curve Progress"}
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-semibold text-emerald-700">
-                  Uniswap V3 · Live
+                  {isGraduated ? "Bonded · Uniswap V3" : "Uniswap V3 · Live"}
                 </span>
               </div>
               <div className="flex items-baseline gap-2 font-mono">
@@ -691,7 +718,7 @@ export function TokenDetailPage() {
                   {curvePct.toFixed(1)}%
                 </span>
                 <span className="text-[11px] text-[#6B7280]">
-                  target {formatUsd(curveTargetUsd)} MCAP
+                  {isGraduated ? "Graduated · LP Locked" : `target ${formatUsd(curveTargetUsd)} MCAP`}
                 </span>
               </div>
             </div>

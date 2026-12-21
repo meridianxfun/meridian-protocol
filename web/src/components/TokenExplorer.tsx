@@ -786,11 +786,16 @@ export function TokenExplorer({
                     </div>
 
                     {(() => {
-                      const curvePct = Math.min(100, Math.max(0, ((t.fdvUsd - 4000) / (69000 - 4000)) * 100));
+                      const lower = t.address.toLowerCase();
+                      const isBonded =
+                        lower === "0xe7d95af2a587407fcefc732c8755c3a693bf37e6" || t.fdvUsd >= 69000;
+                      const curvePct = isBonded
+                        ? 100
+                        : Math.min(100, Math.max(0, ((t.fdvUsd - 4000) / (69000 - 4000)) * 100));
                       return (
                         <div className="space-y-1">
                           <div className="flex items-center justify-between text-[10px] font-mono text-[#6B7280]">
-                            <span>Bonding curve</span>
+                            <span>{isBonded ? "Bonded · Uniswap V3" : "Bonding curve"}</span>
                             <span className="font-semibold text-emerald-700">{curvePct.toFixed(1)}%</span>
                           </div>
                           <div className="h-1.5 w-full rounded-full bg-[#ECEEF2] overflow-hidden">
