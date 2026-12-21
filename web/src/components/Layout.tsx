@@ -152,6 +152,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     />
                     <div className="absolute left-0 mt-2 w-48 rounded-2xl bg-white border border-[#E2E4EA] shadow-xl py-1.5 z-50">
                       {[
+                        { to: "/bridge", label: t("All-Chain Bridge", "全链跨链桥"), sub: t("16+ chains ↔ Ink", "16+ 公链 ↔ Ink"), active: location.pathname.startsWith("/bridge") },
                         { to: "/tools", label: t("On-Chain Tools", "链上工具箱"), sub: t("Wrap, Burn, Airdrop", "封装 · 销毁 · 空投"), active: isTools },
                         { to: "/burn", label: t("Burn Dashboard", "销毁看板"), sub: t("$MRDN supply burn", "$MRDN 永久销毁"), active: isBurn },
                         { to: "/leaderboard", label: t("Season 1 Points", "第一季积分"), sub: t("Live leaderboard", "实时排行榜"), active: isLeaderboard },

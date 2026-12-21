@@ -10,10 +10,14 @@ import {
   CheckCircle2,
   AlertCircle,
   Sparkles,
+  Globe,
+  Wallet,
 } from "lucide-react";
-import { encodePacked, formatUnits, parseUnits, type Address } from "viem";
+import { encodePacked, formatUnits, isAddress, parseUnits, type Address } from "viem";
 import { useLaunchpadData, useDeployment } from "../hooks/useLaunchpadData";
 import { useWallet } from "../context/WalletContext";
+import { useLanguage } from "../context/LanguageContext";
+import { BridgePanel } from "../components/BridgePanel";
 import {
   ANCHOR_TOKEN_ABI,
   WETH_ABI,
@@ -68,9 +72,10 @@ function formatTrunc(raw: bigint, decimals: number, maxFrac = 6): string {
   return cut ? `${w}.${cut}` : w;
 }
 
-export function SwapPage() {
+export function SwapPage({ initialMode = "swap" }: { initialMode?: "swap" | "bridge" }) {
   const { anchors, tokens, refresh } = useLaunchpadData();
   const { deployment } = useDeployment();
+  const { t } = useLanguage();
   const {
     address: userAddress,
     isConnected,
@@ -82,9 +87,17 @@ export function SwapPage() {
     setShowConnectModal,
   } = useWallet();
 
+  const [activeMode, setActiveMode] = useState<"swap" | "bridge">(initialMode);
+  useEffect(() => {
+    setActiveMode(initialMode);
+  }, [initialMode]);
+
+  const [discoveredTokens, setDiscoveredTokens] = useState<SwapToken[]>([]);
+  const [heldBalances, setHeldBalances] = useState<Record<string, bigint>>({});
+
   const activeChain = getChainById(selectedChainId);
 
-  // Build unified token list: ETH (native), all 30 verified Ink anchors, and all MERIDIAN launchpad tokens
+  // Build unified token list: ETH (native), all verified Ink anchors, MERIDIAN launchpad tokens, and wallet-discovered ERC-20s
   const allSwapTokens = useMemo<SwapToken[]>(() => {
     const list: SwapToken[] = [];
     const seen = new Set<string>();
@@ -107,23 +120,30 @@ export function SwapPage() {
       });
     }
 
-    for (const t of tokens) {
-      const lower = t.address.toLowerCase();
+    for (const tk of tokens) {
+      const lower = tk.address.toLowerCase();
       if (seen.has(lower)) continue;
       seen.add(lower);
       list.push({
-        address: t.address,
-        symbol: t.symbol,
-        displaySymbol: t.symbol,
-        name: t.name,
+        address: tk.address,
+        symbol: tk.symbol,
+        displaySymbol: tk.symbol,
+        name: tk.name,
         decimals: 18,
-        priceUsd: t.priceUsd || 0,
+        priceUsd: tk.priceUsd || 0,
         category: "launchpad",
-        imageURI: t.imageURI,
+        imageURI: tk.imageURI,
       });
     }
+
+    for (const dt of discoveredTokens) {
+      const lower = dt.address.toLowerCase();
+      if (seen.has(lower)) continue;
+      seen.add(lower);
+      list.push(dt);
+    }
     return list;
-  }, [anchors, tokens]);
+  }, [anchors, tokens, discoveredTokens]);
 
   const [inAddr, setInAddr] = useState<string>(WETH_ADDR);
   const [outAddr, setOutAddr] = useState<string>("0xa8ddb5Cd96b5222AFe198316E9A57CAA642850D5"); // wNVDAx default
@@ -133,7 +153,7 @@ export function SwapPage() {
 
   const [pickerSide, setPickerSide] = useState<"in" | "out" | null>(null);
   const [pickerSearch, setPickerSearch] = useState("");
-  const [pickerTab, setPickerTab] = useState<"all" | "stock" | "crypto" | "launchpad">("all");
+  const [pickerTab, setPickerTab] = useState<"all" | "held" | "stock" | "crypto" | "launchpad">("all");
 
   const [balInRaw, setBalInRaw] = useState<bigint>(0n);
   const [balOutRaw, setBalOutRaw] = useState<bigint>(0n);
@@ -195,6 +215,92 @@ export function SwapPage() {
       cancelled = true;
     };
   }, [userAddress, tokenIn, tokenOut, publicClient, lastTxHash]);
+
+  // Auto-detect ALL held tokens in connected wallet (on-chain Multicall3 + Ink Blockscout discovery)
+  useEffect(() => {
+    if (!userAddress) {
+      setHeldBalances({});
+      setDiscoveredTokens([]);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const nextMap: Record<string, bigint> = {};
+      try {
+        const [natBal, mcRes] = await Promise.all([
+          publicClient.getBalance({ address: userAddress }).catch(() => 0n),
+          publicClient
+            .multicall({
+              contracts: allSwapTokens.map((tok) => ({
+                address: tok.address,
+                abi: ANCHOR_TOKEN_ABI,
+                functionName: "balanceOf" as const,
+                args: [userAddress] as const,
+              })),
+              allowFailure: true,
+            })
+            .catch(() => []),
+        ]);
+
+        for (let i = 0; i < allSwapTokens.length; i++) {
+          const tok = allSwapTokens[i];
+          const res = (mcRes as any)[i];
+          const ercBal = res?.status === "success" && typeof res.result === "bigint" ? res.result : 0n;
+          const total = tok.isNativeEth ? ercBal + natBal : ercBal;
+          if (total > 0n) nextMap[tok.address.toLowerCase()] = total;
+        }
+      } catch {}
+
+      // Also auto-discover any other ERC-20 tokens held on Ink Mainnet via Blockscout
+      const extra: SwapToken[] = [];
+      if (selectedChainId === 57073) {
+        try {
+          const resp = await fetch(
+            `https://explorer.inkonchain.com/api/v2/addresses/${userAddress}/tokens?type=ERC-20`
+          );
+          if (resp.ok) {
+            const json = await resp.json();
+            const items = Array.isArray(json?.items) ? json.items : [];
+            const known = new Set(allSwapTokens.map((x) => x.address.toLowerCase()));
+            for (const it of items) {
+              const addr = it?.token?.address || it?.token?.address_hash;
+              const valStr = it?.value;
+              if (!addr || !isAddress(addr) || !valStr) continue;
+              const bal = BigInt(valStr);
+              if (bal <= 0n) continue;
+              const lower = addr.toLowerCase();
+              nextMap[lower] = bal;
+              if (!known.has(lower)) {
+                known.add(lower);
+                const sym = String(it?.token?.symbol || "TOKEN").slice(0, 12);
+                const nm = String(it?.token?.name || sym).slice(0, 32);
+                const dec = Number(it?.token?.decimals || 18);
+                extra.push({
+                  address: addr as Address,
+                  symbol: sym,
+                  displaySymbol: sym,
+                  name: nm,
+                  decimals: Number.isFinite(dec) ? dec : 18,
+                  priceUsd: Number(it?.token?.exchange_rate || 0) || 0,
+                  category: "launchpad",
+                  imageURI: it?.token?.icon_url || undefined,
+                });
+              }
+            }
+          }
+        } catch {}
+      }
+
+      if (!cancelled) {
+        setHeldBalances(nextMap);
+        if (extra.length > 0) setDiscoveredTokens(extra);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [userAddress, publicClient, selectedChainId, anchors.length, tokens.length, lastTxHash]);
 
   // Best-route Uniswap V3 quoting (1-hop across 4 fee tiers + 2-hop via WETH or USDC)
   useEffect(() => {
@@ -637,19 +743,45 @@ export function SwapPage() {
     return `1 ${tokenIn.displaySymbol} ≈ ${ratio < 0.001 ? ratio.toExponential(2) : ratio.toFixed(4)} ${tokenOut.displaySymbol}`;
   }, [route, tokenIn, tokenOut, amountIn]);
 
+  const heldTokensList = useMemo(() => {
+    return allSwapTokens
+      .filter((tok) => (heldBalances[tok.address.toLowerCase()] ?? 0n) > 0n)
+      .sort((a, b) => {
+        const ba = Number(formatUnits(heldBalances[a.address.toLowerCase()] ?? 0n, a.decimals));
+        const bb = Number(formatUnits(heldBalances[b.address.toLowerCase()] ?? 0n, b.decimals));
+        const ua = ba * (a.priceUsd || 0);
+        const ub = bb * (b.priceUsd || 0);
+        if (ub !== ua) return ub - ua;
+        return bb - ba;
+      });
+  }, [allSwapTokens, heldBalances]);
+
   const filteredPickerTokens = useMemo(() => {
     const q = pickerSearch.trim().toLowerCase();
-    return allSwapTokens.filter((t) => {
-      if (pickerTab !== "all" && t.category !== pickerTab) return false;
+    const list = allSwapTokens.filter((tok) => {
+      const bal = heldBalances[tok.address.toLowerCase()] ?? 0n;
+      if (pickerTab === "held" && bal <= 0n) return false;
+      if (pickerTab !== "all" && pickerTab !== "held" && tok.category !== pickerTab) return false;
       if (!q) return true;
       return (
-        t.symbol.toLowerCase().includes(q) ||
-        t.displaySymbol.toLowerCase().includes(q) ||
-        t.name.toLowerCase().includes(q) ||
-        t.address.toLowerCase().includes(q)
+        tok.symbol.toLowerCase().includes(q) ||
+        tok.displaySymbol.toLowerCase().includes(q) ||
+        tok.name.toLowerCase().includes(q) ||
+        tok.address.toLowerCase().includes(q)
       );
     });
-  }, [allSwapTokens, pickerSearch, pickerTab]);
+    return list.sort((a, b) => {
+      const ha = (heldBalances[a.address.toLowerCase()] ?? 0n) > 0n ? 1 : 0;
+      const hb = (heldBalances[b.address.toLowerCase()] ?? 0n) > 0n ? 1 : 0;
+      if (hb !== ha) return hb - ha;
+      if (ha && hb) {
+        const ua = Number(formatUnits(heldBalances[a.address.toLowerCase()] ?? 0n, a.decimals)) * (a.priceUsd || 0);
+        const ub = Number(formatUnits(heldBalances[b.address.toLowerCase()] ?? 0n, b.decimals)) * (b.priceUsd || 0);
+        if (ub !== ua) return ub - ua;
+      }
+      return 0;
+    });
+  }, [allSwapTokens, heldBalances, pickerSearch, pickerTab]);
 
   const renderTokenBadge = (tok?: SwapToken, size: "sm" | "md" = "md") => {
     if (!tok) return null;
@@ -668,19 +800,102 @@ export function SwapPage() {
   return (
     <main className="w-full max-w-xl mx-auto px-4 sm:px-6 pt-8 pb-16 space-y-6">
       {/* Header */}
-      <header className="text-center space-y-2">
+      <header className="text-center space-y-2.5">
         <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
           <img src="/logos/ink.svg" alt="Ink" className="w-3.5 h-3.5 rounded-full" />
-          Uniswap V3 &amp; V4 Router · Ink Mainnet
+          {activeMode === "bridge"
+            ? t("16+ EVM Chains ↔ Ink Mainnet · Relay Instant", "16+ 条公链 ↔ Ink 主网 · Relay 极速跨链")
+            : t("Uniswap V3 & V4 Router · Ink Mainnet", "Uniswap V3 & V4 路由 · Ink 主网")}
         </div>
         <h1 className="font-serif text-4xl sm:text-5xl text-[#0B0D12] leading-tight">
-          Swap <em className="italic text-[#059669]">instantly</em>
+          {activeMode === "bridge" ? (
+            <>
+              {t("Bridge", "全链跨链")}{" "}
+              <em className="italic text-[#059669]">{t("any chain", "直达 Ink")}</em>
+            </>
+          ) : (
+            <>
+              {t("Swap", "极速")}{" "}
+              <em className="italic text-[#059669]">{t("instantly", "兑换")}</em>
+            </>
+          )}
         </h1>
-        <p className="text-xs sm:text-sm text-[#525866]">
-          Trade native ETH, USDC, 13 DEX-liquid wrapped xStocks, and MERIDIAN launchpad tokens with automatic best-route routing.
-        </p>
+
+        {/* Swap | Bridge Mode Toggle */}
+        <div className="pt-1 flex justify-center">
+          <div className="inline-flex items-center gap-1 p-1 rounded-full bg-white border border-[#E2E4EA] shadow-2xs">
+            <button
+              type="button"
+              onClick={() => setActiveMode("swap")}
+              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold transition ${
+                activeMode === "swap"
+                  ? "bg-[#0B0D12] text-white"
+                  : "text-[#525866] hover:text-[#0B0D12]"
+              }`}
+            >
+              <ArrowDownUp className="w-3.5 h-3.5" />
+              {t("Swap", "兑换")}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveMode("bridge")}
+              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold transition ${
+                activeMode === "bridge"
+                  ? "bg-[#0B0D12] text-white"
+                  : "text-[#525866] hover:text-[#0B0D12]"
+              }`}
+            >
+              <Globe className="w-3.5 h-3.5" />
+              {t("Bridge All-Chain", "全链跨链桥")}
+            </button>
+          </div>
+        </div>
       </header>
 
+      {/* Auto-Detected Held Wallet Tokens Strip (in Swap mode) */}
+      {activeMode === "swap" && isConnected && heldTokensList.length > 0 && (
+        <div className="rounded-2xl bg-white border border-[#E2E4EA] px-3.5 py-2.5 space-y-2">
+          <div className="flex items-center justify-between text-[11px] text-[#6B7280]">
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[#0B0D12]">
+              <Wallet className="w-3 h-3 text-emerald-600" />
+              {t("Detected in your wallet", "检测到钱包持有代币")} ({heldTokensList.length})
+            </span>
+            <span>{t("Tap to sell", "点击快速卖出")}</span>
+          </div>
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            {heldTokensList.slice(0, 10).map((tok) => {
+              const raw = heldBalances[tok.address.toLowerCase()] ?? 0n;
+              const isActive = inAddr.toLowerCase() === tok.address.toLowerCase();
+              return (
+                <button
+                  key={tok.address}
+                  type="button"
+                  onClick={() => {
+                    if (tok.address.toLowerCase() === outAddr.toLowerCase()) {
+                      setOutAddr(inAddr);
+                    }
+                    setInAddr(tok.address);
+                    setTxError(null);
+                  }}
+                  className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono border transition ${
+                    isActive
+                      ? "bg-[#0B0D12] text-white border-[#0B0D12]"
+                      : "bg-[#F8F9FA] text-[#0B0D12] border-[#E6E7EC] hover:border-[#0B0D12]/40"
+                  }`}
+                >
+                  <span className="font-semibold">{tok.displaySymbol}</span>
+                  <span className="opacity-75">{formatTrunc(raw, tok.decimals, 4)}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {activeMode === "bridge" ? (
+        <BridgePanel />
+      ) : (
+      <>
       {/* Main Uniswap-Style Swap Card */}
       <section className="swiss-card rounded-3xl p-4 sm:p-5 space-y-2 shadow-sm">
         {/* Card Header + Slippage */}
@@ -984,10 +1199,11 @@ export function SwapPage() {
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-[#F8F9FA] border border-[#E6E7EC] text-sm text-[#0B0D12] placeholder:text-[#8A909E] focus:outline-none focus:border-[#0B0D12]"
                 />
               </div>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {[
-                  ["all", "All"],
-                  ["stock", "xStocks (13)"],
+                  ["all", t("All", "全部")],
+                  ...(isConnected ? [["held", `${t("Held", "持有")} (${heldTokensList.length})`]] : []),
+                  ["stock", "xStocks"],
                   ["crypto", "Crypto"],
                   ["launchpad", "MERIDIAN"],
                 ].map(([k, lbl]) => (
@@ -1044,16 +1260,34 @@ export function SwapPage() {
                       </div>
                     </div>
                     <div className="text-right shrink-0 ml-2">
-                      <div className="text-xs font-mono text-[#0B0D12]">
-                        {tok.priceUsd > 0
-                          ? tok.priceUsd < 0.01
-                            ? `$${tok.priceUsd.toExponential(2)}`
-                            : formatUsd(tok.priceUsd)
-                          : "—"}
-                      </div>
-                      <div className="text-[10px] uppercase tracking-wider text-[#8A909E]">
-                        {tok.category === "stock" ? "xStock" : tok.category}
-                      </div>
+                      {(heldBalances[tok.address.toLowerCase()] ?? 0n) > 0n ? (
+                        <>
+                          <div className="text-xs font-mono font-semibold text-emerald-700">
+                            {formatTrunc(heldBalances[tok.address.toLowerCase()]!, tok.decimals, 5)}
+                          </div>
+                          <div className="text-[10px] font-mono text-[#6B7280]">
+                            {tok.priceUsd > 0
+                              ? formatUsd(
+                                  Number(formatUnits(heldBalances[tok.address.toLowerCase()]!, tok.decimals)) *
+                                    tok.priceUsd
+                                )
+                              : t("Held", "持有")}
+                          </div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="text-xs font-mono text-[#0B0D12]">
+                            {tok.priceUsd > 0
+                              ? tok.priceUsd < 0.01
+                                ? `$${tok.priceUsd.toExponential(2)}`
+                                : formatUsd(tok.priceUsd)
+                              : "—"}
+                          </div>
+                          <div className="text-[10px] uppercase tracking-wider text-[#8A909E]">
+                            {tok.category === "stock" ? "xStock" : tok.category}
+                          </div>
+                        </>
+                      )}
                     </div>
                   </button>
                 );
@@ -1064,6 +1298,8 @@ export function SwapPage() {
             </div>
           </div>
         </div>
+      )}
+      </>
       )}
     </main>
   );

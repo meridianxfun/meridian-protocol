@@ -66,6 +66,7 @@ export default function App() {
                 <Route path="/tokens/:address" element={<TokenDetailPage />} />
                 <Route path="/create" element={<CreatePage />} />
                 <Route path="/swap" element={<SwapPage />} />
+                <Route path="/bridge" element={<SwapPage initialMode="bridge" />} />
                 <Route path="/pools" element={<PoolsPage />} />
                 <Route path="/tools" element={<ToolsPage />} />
                 <Route path="/deepx" element={<DeepXPage />} />
