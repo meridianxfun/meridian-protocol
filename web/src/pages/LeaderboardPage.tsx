@@ -1,33 +1,41 @@
 import { useState, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
-import { formatEther } from "viem";
+import { formatEther, type Address } from "viem";
 import {
   ArrowLeft,
   Award,
   Crown,
   ExternalLink,
   Flame,
+  ShieldCheck,
   Sparkles,
   Trophy,
   Users,
 } from "lucide-react";
 import { useLaunchpadData } from "../hooks/useLaunchpadData";
 import { useWallet } from "../context/WalletContext";
+import { MERIDIAN_STAKING_ABI } from "../config/abis";
 import { formatUsd, shortAddr } from "../components/Brand";
 
-const MRDN_ADDRESS = "0xe7d95AF2A587407fCEfc732c8755c3A693bf37E6";
+const MRDN_ADDRESS = "0xe7d95AF2A587407fCEfc732c8755c3A693bf37E6" as Address;
+const STAKING_ADDRESS = "0xc2842f9e1a65c846cdb362d55fdb2e65a100577a" as Address;
+const STAKED_TOPIC0 = "0x9e71bc8eea02a63969f509818f2dafb9254532904319f9dbda79b67bd34a5f3d";
 const EXCLUDED_ADDRS = new Set([
   "0x000000000000000000000000000000000000dead",
   "0x5555457620132d1f6ed8f33a9931a7a773efefe7", // MRDN V3 pool
   "0x7c504193ce1ac4ae4c54187cb7ce526c135c88bc", // Factory
+  "0xc2842f9e1a65c846cdb362d55fdb2e65a100577a", // MeridianStaking (broken out per individual staker)
 ]);
 
 interface HolderRow {
   address: string;
+  heldBalance: number;
+  stakedBalance: number;
   balance: number;
   pct: number;
+  heldPoints: number;
+  stakedPoints: number;
   points: number;
-  isStakingContract: boolean;
 }
 
 function fmtCompact(n: number) {
@@ -38,8 +46,8 @@ function fmtCompact(n: number) {
 
 export function LeaderboardPage() {
   const { tokens } = useLaunchpadData();
-  const { address } = useWallet();
-  const [tab, setTab] = useState<"holders" | "creators" | "tokens">("holders");
+  const { address, publicClient } = useWallet();
+  const [tab, setTab] = useState<"holders" | "stakers" | "creators" | "tokens">("holders");
   const [holders, setHolders] = useState<HolderRow[]>([]);
   const [loadingHolders, setLoadingHolders] = useState(true);
 
@@ -47,27 +55,108 @@ export function LeaderboardPage() {
     let alive = true;
     (async () => {
       try {
-        const res = await fetch(
-          `https://explorer.inkonchain.com/api/v2/tokens/${MRDN_ADDRESS}/holders`
-        );
-        if (!res.ok) return;
-        const json = await res.json();
-        const rows: HolderRow[] = (json?.items || [])
-          .map((it: any) => {
-            const addr = String(it.address?.hash || "");
-            const bal = Number(formatEther(BigInt(it.value || "0")));
-            const pct = (bal / 1_000_000_000) * 100;
-            const isStaking = addr.toLowerCase() === "0xc2842f9e1a65c846cdb362d55fdb2e65a100577a";
+        // 1. Fetch ERC-20 $MRDN holders + MeridianStaking Staked event logs in parallel
+        const [holdersRes, stakerAddrs] = await Promise.all([
+          fetch(`https://explorer.inkonchain.com/api/v2/tokens/${MRDN_ADDRESS}/holders`)
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null),
+          (async () => {
+            const seen = new Set<string>();
+            let nextUrl: string | null =
+              `https://explorer.inkonchain.com/api/v2/addresses/${STAKING_ADDRESS}/logs`;
+            for (let page = 0; page < 3 && nextUrl; page++) {
+              const res = await fetch(nextUrl).catch(() => null);
+              if (!res || !res.ok) break;
+              const data: any = await res.json();
+              for (const item of data?.items || []) {
+                const t0 = String(item?.topics?.[0] || "").toLowerCase();
+                const t1 = String(item?.topics?.[1] || "");
+                if (t0 === STAKED_TOPIC0 && t1.length >= 42) {
+                  seen.add(("0x" + t1.slice(-40)).toLowerCase());
+                }
+              }
+              const np = data?.next_page_params;
+              if (np) {
+                const qs = new URLSearchParams(
+                  Object.entries(np).map(([k, v]) => [k, String(v)])
+                ).toString();
+                nextUrl = `https://explorer.inkonchain.com/api/v2/addresses/${STAKING_ADDRESS}/logs?${qs}`;
+              } else {
+                nextUrl = null;
+              }
+            }
+            if (address) seen.add(address.toLowerCase());
+            return Array.from(seen) as Address[];
+          })(),
+        ]);
+
+        // 2. Read live on-chain stakedBalance for every staker via Multicall3
+        const stakedMap = new Map<string, number>();
+        if (stakerAddrs.length > 0) {
+          try {
+            const res = await publicClient.multicall({
+              contracts: stakerAddrs.map((u) => ({
+                address: STAKING_ADDRESS,
+                abi: MERIDIAN_STAKING_ABI,
+                functionName: "stakedBalance" as const,
+                args: [u] as const,
+              })) as any,
+              multicallAddress: "0xcA11bde05977b3631167028862bE2a173976CA11",
+              allowFailure: true,
+            });
+            stakerAddrs.forEach((u, idx) => {
+              const r = res[idx];
+              if (r?.status === "success") {
+                const bal = Number(formatEther(r.result as bigint));
+                if (bal > 0.01) stakedMap.set(u.toLowerCase(), bal);
+              }
+            });
+          } catch {}
+        }
+
+        // 3. Merge held $MRDN (1x) + staked $MRDN (3x) per individual wallet
+        const merged = new Map<string, { address: string; held: number; staked: number }>();
+
+        for (const it of holdersRes?.items || []) {
+          const addr = String(it.address?.hash || "");
+          const key = addr.toLowerCase();
+          if (!addr || EXCLUDED_ADDRS.has(key)) continue;
+          const bal = Number(formatEther(BigInt(it.value || "0")));
+          if (bal <= 1) continue;
+          merged.set(key, { address: addr, held: bal, staked: stakedMap.get(key) || 0 });
+        }
+
+        // Ensure stakers who staked 100% of their $MRDN (0 wallet balance) are included!
+        for (const [key, stakedBal] of stakedMap.entries()) {
+          if (EXCLUDED_ADDRS.has(key)) continue;
+          const existing = merged.get(key);
+          if (existing) {
+            existing.staked = stakedBal;
+          } else {
+            merged.set(key, { address: key, held: 0, staked: stakedBal });
+          }
+        }
+
+        const rows: HolderRow[] = Array.from(merged.values())
+          .map((item) => {
+            const total = item.held + item.staked;
+            const heldPoints = Math.round(item.held / 1000);
+            const stakedPoints = Math.round((item.staked / 1000) * 3);
             return {
-              address: addr,
-              balance: bal,
-              pct,
-              points: Math.round((bal / 1000) * (isStaking ? 3 : 1)),
-              isStakingContract: isStaking,
+              address: item.address,
+              heldBalance: item.held,
+              stakedBalance: item.staked,
+              balance: total,
+              pct: (total / 1_000_000_000) * 100,
+              heldPoints,
+              stakedPoints,
+              points: heldPoints + stakedPoints,
             };
           })
-          .filter((r: HolderRow) => r.address && !EXCLUDED_ADDRS.has(r.address.toLowerCase()) && r.balance > 1)
-          .slice(0, 30);
+          .filter((r) => r.balance > 1)
+          .sort((a, b) => b.points - a.points)
+          .slice(0, 50);
+
         if (alive) setHolders(rows);
       } catch {
       } finally {
@@ -77,7 +166,15 @@ export function LeaderboardPage() {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [address, publicClient]);
+
+  const stakerRows = useMemo(
+    () =>
+      holders
+        .filter((h) => h.stakedBalance > 0)
+        .sort((a, b) => b.stakedPoints - a.stakedPoints),
+    [holders]
+  );
 
   const creators = useMemo(() => {
     const map = new Map<
@@ -177,11 +274,21 @@ export function LeaderboardPage() {
         </div>
       </div>
 
+      {/* Season 1 Snapshot & Distribution Note */}
+      <div className="rounded-2xl bg-[#FAFAF8] border border-[#E6E7EC] px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-[#525866]">
+        <span>
+          <span className="font-semibold text-[#0B0D12]">Season 1 Points Formula:</span>{" "}
+          Holding earns <span className="font-mono font-semibold text-[#0B0D12]">1 pt / 1K $MRDN</span> · Staking earns{" "}
+          <span className="font-mono font-semibold text-emerald-700">3 pts / 1K $MRDN (3× boost)</span>. Distributed via verified on-chain snapshots at Season 1 close.
+        </span>
+      </div>
+
       {/* Tabs */}
       <div className="space-y-4">
-        <div className="inline-flex rounded-full bg-white border border-[#E6E7EC] p-1">
+        <div className="inline-flex flex-wrap rounded-2xl sm:rounded-full bg-white border border-[#E6E7EC] p-1 gap-1">
           {[
-            ["holders", "Top $MRDN Holders", Users],
+            ["holders", "Holders & Stakers", Users],
+            ["stakers", `3× Stakers (${stakerRows.length})`, ShieldCheck],
             ["creators", "Top Creators", Award],
             ["tokens", "Top Launches", Crown],
           ].map(([key, label, Icon]: any) => (
@@ -189,7 +296,7 @@ export function LeaderboardPage() {
               key={key}
               type="button"
               onClick={() => setTab(key)}
-              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold transition ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold transition ${
                 tab === key
                   ? "bg-[#0B0D12] text-white"
                   : "text-[#525866] hover:text-[#0B0D12]"
@@ -202,58 +309,96 @@ export function LeaderboardPage() {
         </div>
 
         <div className="rounded-3xl bg-white border border-[#E6E7EC] overflow-hidden">
-          {tab === "holders" && (
+          {(tab === "holders" || tab === "stakers") && (
             <div className="divide-y divide-[#F0F1F4]">
               {loadingHolders ? (
                 <div className="p-10 text-center text-xs text-[#6B7280]">
-                  Loading live $MRDN leaderboard from Ink Explorer…
+                  Loading live $MRDN holders &amp; on-chain stakers from Ink Mainnet…
+                </div>
+              ) : (tab === "stakers" ? stakerRows : holders).length === 0 ? (
+                <div className="p-10 text-center text-xs text-[#6B7280]">
+                  No active stakers found yet.
                 </div>
               ) : (
-                holders.map((h, i) => (
-                  <div
-                    key={h.address}
-                    className="px-6 py-3.5 flex items-center justify-between gap-4 hover:bg-[#FAFAF8] transition"
-                  >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <span
-                        className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold font-mono shrink-0 ${
-                          i === 0
-                            ? "bg-amber-100 text-amber-800"
-                            : i === 1
-                            ? "bg-slate-100 text-slate-700"
-                            : i === 2
-                            ? "bg-orange-100 text-orange-800"
-                            : "bg-[#F3F4F6] text-[#6B7280]"
-                        }`}
-                      >
-                        {i + 1}
-                      </span>
-                      <div className="min-w-0">
-                        <a
-                          href={`https://explorer.inkonchain.com/address/${h.address}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex items-center gap-1 text-xs font-mono font-semibold text-[#0B0D12] hover:text-emerald-700"
+                (tab === "stakers" ? stakerRows : holders).map((h, i) => {
+                  const isMe =
+                    Boolean(address) && h.address.toLowerCase() === address!.toLowerCase();
+                  const displayPts = tab === "stakers" ? h.stakedPoints : h.points;
+                  return (
+                    <div
+                      key={h.address}
+                      className="px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3 hover:bg-[#FAFAF8] transition"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span
+                          className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold font-mono shrink-0 ${
+                            i === 0
+                              ? "bg-amber-100 text-amber-800"
+                              : i === 1
+                              ? "bg-slate-100 text-slate-700"
+                              : i === 2
+                              ? "bg-orange-100 text-orange-800"
+                              : "bg-[#F3F4F6] text-[#6B7280]"
+                          }`}
                         >
-                          {h.isStakingContract ? "MeridianStaking Pool" : shortAddr(h.address)}
-                          <ExternalLink className="w-3 h-3 text-[#9CA3AF]" />
-                        </a>
-                        <div className="text-[11px] font-mono text-[#6B7280]">
-                          {fmtCompact(h.balance)} $MRDN ({h.pct.toFixed(2)}%)
+                          {i + 1}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <a
+                              href={`https://explorer.inkonchain.com/address/${h.address}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="inline-flex items-center gap-1 text-xs font-mono font-semibold text-[#0B0D12] hover:text-emerald-700"
+                            >
+                              {shortAddr(h.address)}
+                              <ExternalLink className="w-3 h-3 text-[#9CA3AF]" />
+                            </a>
+                            {h.stakedBalance > 0 && (
+                              <span className="px-1.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-semibold text-emerald-700">
+                                3× Staker
+                              </span>
+                            )}
+                            {isMe && (
+                              <span className="px-1.5 py-0.5 rounded-full bg-[#0B0D12] text-[10px] font-semibold text-white">
+                                YOU
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] font-mono text-[#6B7280] mt-0.5">
+                            {tab === "stakers" ? (
+                              <>
+                                {fmtCompact(h.stakedBalance)} $MRDN staked (
+                                {((h.stakedBalance / 1_000_000_000) * 100).toFixed(2)}%)
+                              </>
+                            ) : h.stakedBalance > 0 && h.heldBalance > 0 ? (
+                              <>
+                                {fmtCompact(h.stakedBalance)} staked (3×) · {fmtCompact(h.heldBalance)} held
+                              </>
+                            ) : h.stakedBalance > 0 ? (
+                              <>
+                                {fmtCompact(h.stakedBalance)} $MRDN staked ({h.pct.toFixed(2)}%)
+                              </>
+                            ) : (
+                              <>
+                                {fmtCompact(h.heldBalance)} $MRDN ({h.pct.toFixed(2)}%)
+                              </>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="text-right shrink-0">
+                        <div className="text-sm font-bold font-mono text-emerald-700 tabular-nums">
+                          {displayPts.toLocaleString()} pts
+                        </div>
+                        <div className="text-[10px] text-[#6B7280]">
+                          {h.stakedBalance > 0 ? "3× Staking Boost" : "1× Holding"}
                         </div>
                       </div>
                     </div>
-
-                    <div className="text-right shrink-0">
-                      <div className="text-sm font-bold font-mono text-emerald-700">
-                        {h.points.toLocaleString()} pts
-                      </div>
-                      <div className="text-[10px] text-[#6B7280]">
-                        {h.isStakingContract ? "3× Staked Pool" : "Season 1"}
-                      </div>
-                    </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           )}

@@ -811,6 +811,28 @@ export function StakePage() {
                 </div>
               </div>
 
+              {/* Season 1 Points (3x Boost) live summary */}
+              <div className="border border-[#E2E4EA] bg-[#FAFAF8] px-3.5 py-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="text-[11px] font-medium text-[#6B7280]">
+                    {t("Your Season 1 Points (3× Boost)", "你的第一季积分（3× 加成）")}
+                  </div>
+                  <div className="mt-0.5 text-base font-bold font-mono text-[#059669] tabular-nums">
+                    {Math.round((userStaked / 1000) * 3 + userWalletBal / 1000).toLocaleString()} pts
+                  </div>
+                  <div className="text-[10px] font-mono text-[#6B7280] mt-0.5">
+                    {t("Staked 3×:", "质押 3×:")} {Math.round((userStaked / 1000) * 3).toLocaleString()} ·{" "}
+                    {t("Wallet 1×:", "持币 1×:")} {Math.round(userWalletBal / 1000).toLocaleString()}
+                  </div>
+                </div>
+                <Link
+                  to="/leaderboard"
+                  className="shrink-0 px-3 py-1.5 border border-[#0B0D12] text-[11px] font-semibold text-[#0B0D12] hover:bg-[#0B0D12] hover:text-white transition"
+                >
+                  {t("Leaderboard →", "排行榜 →")}
+                </Link>
+              </div>
+
               {/* Input */}
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between text-xs text-[#6B7280]">
@@ -1047,6 +1069,7 @@ export function StakePage() {
                   <th className="py-3 px-3">{t("Wallet", "钱包地址")}</th>
                   <th className="py-3 px-3 text-right">{t("Staked $MRDN", "已质押 $MRDN")}</th>
                   <th className="py-3 px-3 text-right">{t("Share", "占比")}</th>
+                  <th className="py-3 px-3 text-right">{t("S1 Points (3×)", "第一季积分 (3×)")}</th>
                   <th className="py-3 pl-3 pr-6 text-right">{t("Pending rewards", "待领奖励")}</th>
                 </tr>
               </thead>
@@ -1090,6 +1113,12 @@ export function StakePage() {
                             style={{ width: `${Math.min(100, Math.max(2, share))}%` }}
                           />
                         </div>
+                      </td>
+                      <td className="py-3.5 px-3 text-right whitespace-nowrap">
+                        <div className="font-semibold text-[#059669] tabular-nums">
+                          {Math.round((row.staked / 1000) * 3).toLocaleString()} pts
+                        </div>
+                        <div className="text-[10px] text-[#6B7280]">3× boost</div>
                       </td>
                       <td className="py-3.5 pl-3 pr-6 text-right">
                         <div className="text-[#059669]">{row.pendingWeth.toFixed(5)} WETH</div>
