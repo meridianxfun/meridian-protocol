@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowDownUp,
+  ChevronDown,
   Loader2,
   CheckCircle2,
   AlertCircle,
   ExternalLink,
   Clock,
   Globe,
+  Search,
+  X,
 } from "lucide-react";
 import { createPublicClient, formatUnits, http, parseUnits, type Address } from "viem";
 import { useWallet } from "../context/WalletContext";
@@ -17,6 +20,7 @@ interface BridgeChain {
   name: string;
   shortName: string;
   nativeSymbol: string;
+  logo: string;
   rpc: string;
   explorer: string;
   color: string;
@@ -31,6 +35,7 @@ const BRIDGE_CHAINS: BridgeChain[] = [
     name: "Ink Mainnet",
     shortName: "Ink",
     nativeSymbol: "ETH",
+    logo: "/logos/ink.svg",
     rpc: "https://rpc-gel.inkonchain.com",
     explorer: "https://explorer.inkonchain.com",
     color: "#7C3AED",
@@ -41,6 +46,7 @@ const BRIDGE_CHAINS: BridgeChain[] = [
     name: "Base",
     shortName: "Base",
     nativeSymbol: "ETH",
+    logo: "/logos/chains/8453.png",
     rpc: "https://mainnet.base.org",
     explorer: "https://basescan.org",
     color: "#0052FF",
@@ -51,6 +57,7 @@ const BRIDGE_CHAINS: BridgeChain[] = [
     name: "Ethereum",
     shortName: "Ethereum",
     nativeSymbol: "ETH",
+    logo: "/logos/chains/1.png",
     rpc: "https://eth.llamarpc.com",
     explorer: "https://etherscan.io",
     color: "#627EEA",
@@ -61,6 +68,7 @@ const BRIDGE_CHAINS: BridgeChain[] = [
     name: "Arbitrum One",
     shortName: "Arbitrum",
     nativeSymbol: "ETH",
+    logo: "/logos/chains/42161.png",
     rpc: "https://arb1.arbitrum.io/rpc",
     explorer: "https://arbiscan.io",
     color: "#28A0F0",
@@ -71,6 +79,7 @@ const BRIDGE_CHAINS: BridgeChain[] = [
     name: "OP Mainnet",
     shortName: "Optimism",
     nativeSymbol: "ETH",
+    logo: "/logos/chains/10.png",
     rpc: "https://mainnet.optimism.io",
     explorer: "https://optimistic.etherscan.io",
     color: "#FF0420",
@@ -81,6 +90,7 @@ const BRIDGE_CHAINS: BridgeChain[] = [
     name: "Polygon",
     shortName: "Polygon",
     nativeSymbol: "POL",
+    logo: "/logos/chains/137.png",
     rpc: "https://polygon-rpc.com",
     explorer: "https://polygonscan.com",
     color: "#8247E5",
@@ -91,6 +101,7 @@ const BRIDGE_CHAINS: BridgeChain[] = [
     name: "BNB Chain",
     shortName: "BSC",
     nativeSymbol: "BNB",
+    logo: "/logos/chains/56.png",
     rpc: "https://bsc-dataseed.binance.org",
     explorer: "https://bscscan.com",
     color: "#F0B90B",
@@ -101,6 +112,7 @@ const BRIDGE_CHAINS: BridgeChain[] = [
     name: "Avalanche",
     shortName: "Avalanche",
     nativeSymbol: "AVAX",
+    logo: "/logos/chains/43114.png",
     rpc: "https://api.avax.network/ext/bc/C/rpc",
     explorer: "https://snowtrace.io",
     color: "#E84142",
@@ -111,6 +123,7 @@ const BRIDGE_CHAINS: BridgeChain[] = [
     name: "Linea",
     shortName: "Linea",
     nativeSymbol: "ETH",
+    logo: "/logos/chains/59144.png",
     rpc: "https://rpc.linea.build",
     explorer: "https://lineascan.build",
     color: "#121212",
@@ -121,6 +134,7 @@ const BRIDGE_CHAINS: BridgeChain[] = [
     name: "Scroll",
     shortName: "Scroll",
     nativeSymbol: "ETH",
+    logo: "/logos/chains/534352.png",
     rpc: "https://rpc.scroll.io",
     explorer: "https://scrollscan.com",
     color: "#FFEEDA",
@@ -131,6 +145,7 @@ const BRIDGE_CHAINS: BridgeChain[] = [
     name: "Blast",
     shortName: "Blast",
     nativeSymbol: "ETH",
+    logo: "/logos/chains/81457.png",
     rpc: "https://rpc.blast.io",
     explorer: "https://blastscan.io",
     color: "#FCFC03",
@@ -140,6 +155,7 @@ const BRIDGE_CHAINS: BridgeChain[] = [
     name: "Unichain",
     shortName: "Unichain",
     nativeSymbol: "ETH",
+    logo: "/logos/chains/130.png",
     rpc: "https://mainnet.unichain.org",
     explorer: "https://uniscan.xyz",
     color: "#FF007A",
@@ -150,6 +166,7 @@ const BRIDGE_CHAINS: BridgeChain[] = [
     name: "Soneium",
     shortName: "Soneium",
     nativeSymbol: "ETH",
+    logo: "/logos/chains/1868.png",
     rpc: "https://rpc.soneium.org",
     explorer: "https://soneium.blockscout.com",
     color: "#0EA5E9",
@@ -160,6 +177,7 @@ const BRIDGE_CHAINS: BridgeChain[] = [
     name: "World Chain",
     shortName: "World",
     nativeSymbol: "ETH",
+    logo: "/logos/chains/480.png",
     rpc: "https://worldchain-mainnet.g.alchemy.com/public",
     explorer: "https://worldscan.org",
     color: "#111827",
@@ -170,6 +188,7 @@ const BRIDGE_CHAINS: BridgeChain[] = [
     name: "Zora",
     shortName: "Zora",
     nativeSymbol: "ETH",
+    logo: "/logos/chains/7777777.png",
     rpc: "https://rpc.zora.energy",
     explorer: "https://explorer.zora.energy",
     color: "#2563EB",
@@ -179,11 +198,14 @@ const BRIDGE_CHAINS: BridgeChain[] = [
     name: "Mode",
     shortName: "Mode",
     nativeSymbol: "ETH",
+    logo: "/logos/chains/34443.png",
     rpc: "https://mainnet.mode.network",
     explorer: "https://explorer.mode.network",
     color: "#DFFE00",
   },
 ];
+
+const CHAIN_BY_ID = new Map(BRIDGE_CHAINS.map((c) => [c.id, c]));
 
 const ERC20_BAL_ABI = [
   {
@@ -259,6 +281,9 @@ export function BridgePanel() {
   const [asset, setAsset] = useState<BridgeAsset>("NATIVE");
   const [amount, setAmount] = useState<string>("");
 
+  const [chainModalSide, setChainModalSide] = useState<"from" | "to" | null>(null);
+  const [chainSearch, setChainSearch] = useState<string>("");
+
   const [fromBal, setFromBal] = useState<string>("0");
   const [fromDec, setFromDec] = useState<number>(18);
   const [balLoading, setBalLoading] = useState(false);
@@ -274,15 +299,27 @@ export function BridgePanel() {
   const [destTxHash, setDestTxHash] = useState<string | null>(null);
 
   const fromChain = useMemo(
-    () => BRIDGE_CHAINS.find((c) => c.id === fromChainId) || BRIDGE_CHAINS[1],
+    () => CHAIN_BY_ID.get(fromChainId) || BRIDGE_CHAINS[1],
     [fromChainId]
   );
   const toChain = useMemo(
-    () => BRIDGE_CHAINS.find((c) => c.id === toChainId) || BRIDGE_CHAINS[0],
+    () => CHAIN_BY_ID.get(toChainId) || BRIDGE_CHAINS[0],
     [toChainId]
   );
 
+  const filteredChains = useMemo(() => {
+    const q = chainSearch.trim().toLowerCase();
+    if (!q) return BRIDGE_CHAINS;
+    return BRIDGE_CHAINS.filter(
+      (c) =>
+        c.name.toLowerCase().includes(q) ||
+        c.shortName.toLowerCase().includes(q) ||
+        c.nativeSymbol.toLowerCase().includes(q)
+    );
+  }, [chainSearch]);
+
   const canUsdc = Boolean(fromChain.usdc && toChain.usdc);
+  const nativeAssetLogo = fromChain.nativeSymbol === "ETH" ? "/logos/eth.png" : fromChain.logo;
 
   useEffect(() => {
     if (asset === "USDC" && !canUsdc) setAsset("NATIVE");
@@ -467,7 +504,6 @@ export function BridgePanel() {
         }
       }
 
-      // Poll Relay status until destination fills (~1-10s)
       if (lastRequestId) {
         setStatusMsg(t(`Bridging to ${toChain.shortName} (~${quote.details?.timeEstimate || 3}s)…`, `正在跨链至 ${toChain.shortName} (~${quote.details?.timeEstimate || 3}秒)…`));
         for (let i = 0; i < 30; i++) {
@@ -514,276 +550,374 @@ export function BridgePanel() {
   const etaSec = quote?.details?.timeEstimate;
 
   return (
-    <section className="swiss-card rounded-3xl p-4 sm:p-5 space-y-3 shadow-sm">
-      <div className="flex items-center justify-between px-1">
-        <div className="flex items-center gap-2">
-          <Globe className="w-3.5 h-3.5 text-emerald-600" />
-          <span className="text-xs font-semibold text-[#0B0D12]">
-            {t("All-Chain Instant Bridge", "全链极速跨链桥")}
-          </span>
-        </div>
-        <div className="flex items-center gap-1">
-          {(["NATIVE", "USDC"] as const).map((a) => (
-            <button
-              key={a}
-              type="button"
-              disabled={a === "USDC" && !canUsdc}
-              onClick={() => {
-                setAsset(a);
-                setQuote(null);
-              }}
-              className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition disabled:opacity-40 ${
-                asset === a
-                  ? "bg-[#0B0D12] text-white border-[#0B0D12]"
-                  : "bg-[#F8F9FA] text-[#525866] border-[#E6E7EC] hover:text-[#0B0D12]"
-              }`}
-            >
-              {a === "NATIVE" ? fromChain.nativeSymbol : "USDC"}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* From Chain + Amount */}
-      <div className="rounded-2xl bg-[#F8F9FA] border border-[#E6E7EC] p-4 space-y-3">
-        <div className="flex items-center justify-between gap-2 text-xs text-[#6B7280]">
-          <span>{t("From Chain", "源链")}</span>
-          <span className="font-mono">
-            {t("Balance:", "余额:")}{" "}
-            <strong className="text-[#0B0D12]">
-              {balLoading
-                ? "…"
-                : fromBalNum > 0
-                ? fromBalNum.toLocaleString("en-US", { maximumFractionDigits: 5 })
-                : "0"}{" "}
-              {asset === "NATIVE" ? fromChain.nativeSymbol : "USDC"}
-            </strong>
-          </span>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <input
-            type="number"
-            inputMode="decimal"
-            min="0"
-            step="any"
-            placeholder="0.0"
-            value={amount}
-            onChange={(e) => {
-              setAmount(e.target.value);
-              setTxError(null);
-            }}
-            className="flex-1 min-w-0 bg-transparent text-3xl font-mono font-semibold text-[#0B0D12] placeholder:text-[#B5BBC7] focus:outline-none"
-          />
-          <select
-            aria-label="Origin Chain"
-            value={fromChainId}
-            onChange={(e) => {
-              const next = Number(e.target.value);
-              if (next === toChainId) setToChainId(fromChainId);
-              setFromChainId(next);
-              setQuote(null);
-            }}
-            className="shrink-0 px-3 py-2 rounded-full bg-white border border-[#E2E4EA] text-xs font-semibold text-[#0B0D12] focus:outline-none cursor-pointer"
-          >
-            {BRIDGE_CHAINS.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.shortName}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {isConnected && fromBalNum > 0 && (
+    <>
+      <section className="swiss-card rounded-3xl p-4 sm:p-5 space-y-3 shadow-sm">
+        <div className="flex items-center justify-between px-1">
+          <div className="flex items-center gap-2">
+            <Globe className="w-3.5 h-3.5 text-emerald-600" />
+            <span className="text-xs font-semibold text-[#0B0D12]">
+              {t("All-Chain Instant Bridge", "全链极速跨链桥")}
+            </span>
+          </div>
           <div className="flex items-center gap-1.5">
-            {[25, 50, 75, 100].map((pct) => (
+            {(["NATIVE", "USDC"] as const).map((a) => (
               <button
-                key={pct}
+                key={a}
                 type="button"
+                disabled={a === "USDC" && !canUsdc}
                 onClick={() => {
-                  const usable =
-                    asset === "NATIVE" && pct === 100
-                      ? Math.max(0, fromBalNum - 0.0004)
-                      : (fromBalNum * pct) / 100;
-                  setAmount(usable > 0 ? usable.toFixed(6).replace(/\.?0+$/, "") : "");
+                  setAsset(a);
+                  setQuote(null);
                 }}
-                className="px-2 py-0.5 rounded-full bg-white border border-[#E2E4EA] text-[11px] font-mono text-[#525866] hover:text-[#0B0D12] transition"
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold border transition disabled:opacity-40 ${
+                  asset === a
+                    ? "bg-[#0B0D12] text-white border-[#0B0D12]"
+                    : "bg-[#F8F9FA] text-[#525866] border-[#E6E7EC] hover:text-[#0B0D12]"
+                }`}
               >
-                {pct === 100 ? "MAX" : `${pct}%`}
+                <img
+                  src={a === "NATIVE" ? nativeAssetLogo : "/logos/usdc.png"}
+                  alt={a === "NATIVE" ? fromChain.nativeSymbol : "USDC"}
+                  className="w-3.5 h-3.5 rounded-full object-cover"
+                />
+                {a === "NATIVE" ? fromChain.nativeSymbol : "USDC"}
               </button>
             ))}
           </div>
-        )}
-      </div>
+        </div>
 
-      {/* Flip button */}
-      <div className="flex justify-center -my-2 relative z-10">
+        {/* From Chain + Amount */}
+        <div className="rounded-2xl bg-[#F8F9FA] border border-[#E6E7EC] p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2 text-xs text-[#6B7280]">
+            <span>{t("From Chain", "源链")}</span>
+            <span className="font-mono">
+              {t("Balance:", "余额:")}{" "}
+              <strong className="text-[#0B0D12]">
+                {balLoading
+                  ? "…"
+                  : fromBalNum > 0
+                  ? fromBalNum.toLocaleString("en-US", { maximumFractionDigits: 5 })
+                  : "0"}{" "}
+                {asset === "NATIVE" ? fromChain.nativeSymbol : "USDC"}
+              </strong>
+            </span>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <input
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="any"
+              placeholder="0.0"
+              value={amount}
+              onChange={(e) => {
+                setAmount(e.target.value);
+                setTxError(null);
+              }}
+              className="flex-1 min-w-0 bg-transparent text-3xl font-mono font-semibold text-[#0B0D12] placeholder:text-[#B5BBC7] focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                setChainModalSide("from");
+                setChainSearch("");
+              }}
+              className="shrink-0 inline-flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-white border border-[#E2E4EA] hover:border-[#0B0D12]/30 shadow-2xs transition"
+            >
+              <img
+                src={fromChain.logo}
+                alt={fromChain.shortName}
+                className="w-5 h-5 rounded-full object-cover"
+              />
+              <span className="text-xs font-semibold text-[#0B0D12]">{fromChain.shortName}</span>
+              <ChevronDown className="w-3.5 h-3.5 text-[#6B7280]" />
+            </button>
+          </div>
+
+          {isConnected && fromBalNum > 0 && (
+            <div className="flex items-center gap-1.5">
+              {[25, 50, 75, 100].map((pct) => (
+                <button
+                  key={pct}
+                  type="button"
+                  onClick={() => {
+                    const usable =
+                      asset === "NATIVE" && pct === 100
+                        ? Math.max(0, fromBalNum - 0.0004)
+                        : (fromBalNum * pct) / 100;
+                    setAmount(usable > 0 ? usable.toFixed(6).replace(/\.?0+$/, "") : "");
+                  }}
+                  className="px-2 py-0.5 rounded-full bg-white border border-[#E2E4EA] text-[11px] font-mono text-[#525866] hover:text-[#0B0D12] transition"
+                >
+                  {pct === 100 ? "MAX" : `${pct}%`}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Flip button */}
+        <div className="flex justify-center -my-2 relative z-10">
+          <button
+            type="button"
+            onClick={handleFlip}
+            aria-label="Flip bridge direction"
+            className="w-9 h-9 rounded-full bg-white border border-[#E2E4EA] shadow-xs hover:border-[#0B0D12]/30 flex items-center justify-center text-[#0B0D12] transition"
+          >
+            <ArrowDownUp className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* To Chain + Output */}
+        <div className="rounded-2xl bg-[#F8F9FA] border border-[#E6E7EC] p-4 space-y-2.5">
+          <div className="flex items-center justify-between text-xs text-[#6B7280]">
+            <span>{t("To Chain", "目标链")}</span>
+            {etaSec ? (
+              <span className="inline-flex items-center gap-1 text-emerald-700 font-mono">
+                <Clock className="w-3 h-3" /> ~{etaSec}s
+              </span>
+            ) : null}
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="flex-1 min-w-0 text-3xl font-mono font-semibold text-[#0B0D12] truncate">
+              {quoting ? (
+                <span className="inline-flex items-center gap-2 text-base text-[#6B7280]">
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  {t("Quoting…", "报价中…")}
+                </span>
+              ) : outFormatted ? (
+                Number(outFormatted).toLocaleString("en-US", { maximumFractionDigits: 6 })
+              ) : (
+                <span className="text-[#B5BBC7]">0.0</span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setChainModalSide("to");
+                setChainSearch("");
+              }}
+              className="shrink-0 inline-flex items-center gap-2 pl-2 pr-3 py-1.5 rounded-full bg-white border border-[#E2E4EA] hover:border-[#0B0D12]/30 shadow-2xs transition"
+            >
+              <img
+                src={toChain.logo}
+                alt={toChain.shortName}
+                className="w-5 h-5 rounded-full object-cover"
+              />
+              <span className="text-xs font-semibold text-[#0B0D12]">{toChain.shortName}</span>
+              <ChevronDown className="w-3.5 h-3.5 text-[#6B7280]" />
+            </button>
+          </div>
+          {quote?.details?.currencyOut?.amountUsd && (
+            <div className="text-[11px] font-mono text-[#6B7280]">
+              ≈ ${Number(quote.details.currencyOut.amountUsd).toFixed(2)} · {outSymbol}
+            </div>
+          )}
+        </div>
+
+        {/* Route Summary */}
+        {quote && (
+          <div className="rounded-2xl bg-[#FAFAF8] border border-[#ECEEF2] px-4 py-3 text-xs space-y-1.5">
+            <div className="flex items-center justify-between text-[#525866]">
+              <span>{t("Bridge Route", "跨链路由")}</span>
+              <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-[#0B0D12]">
+                <img src={fromChain.logo} alt="" className="w-3.5 h-3.5 rounded-full" />
+                {fromChain.shortName} →
+                <img src={toChain.logo} alt="" className="w-3.5 h-3.5 rounded-full" />
+                {toChain.shortName}
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-[#525866]">
+              <span>{t("Estimated Fee", "预估手续费")}</span>
+              <span className="font-mono text-[#0B0D12]">
+                {feeUsd > 0 ? `~$${feeUsd.toFixed(3)}` : "<$0.05"}
+              </span>
+            </div>
+            <div className="flex items-center justify-between text-[#525866]">
+              <span>{t("Estimated Arrival", "预计到账时间")}</span>
+              <span className="font-mono text-emerald-700 font-semibold">~{etaSec || 3}s</span>
+            </div>
+          </div>
+        )}
+
+        {quoteErr && (
+          <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-800 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{quoteErr}</span>
+          </div>
+        )}
+
+        {txError && (
+          <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-700 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span className="break-all">{txError}</span>
+          </div>
+        )}
+
+        {statusMsg && (
+          <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs text-emerald-800 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              {bridging ? (
+                <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+              )}
+              <span>{statusMsg}</span>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {txHash && (
+                <a
+                  href={`${fromChain.explorer}/tx/${txHash}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-mono underline inline-flex items-center gap-0.5"
+                >
+                  Src <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
+              {destTxHash && (
+                <a
+                  href={`${toChain.explorer}/tx/${destTxHash}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-mono underline inline-flex items-center gap-0.5"
+                >
+                  Dst <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
+            </div>
+          </div>
+        )}
+
         <button
           type="button"
-          onClick={handleFlip}
-          aria-label="Flip bridge direction"
-          className="w-9 h-9 rounded-full bg-white border border-[#E2E4EA] shadow-xs hover:border-[#0B0D12]/30 flex items-center justify-center text-[#0B0D12] transition"
+          disabled={bridging || (isConnected && (!quote || quoting))}
+          onClick={handleBridge}
+          className="w-full py-3.5 rounded-full swiss-btn-primary text-sm font-semibold disabled:opacity-45 transition flex items-center justify-center gap-2"
         >
-          <ArrowDownUp className="w-4 h-4" />
+          {bridging && <Loader2 className="w-4 h-4 animate-spin" />}
+          {!isConnected
+            ? t("Connect Wallet", "连接钱包")
+            : quoting
+            ? t("Finding best bridge route…", "正在寻找最优跨链路径…")
+            : t(`Bridge to ${toChain.shortName}`, `跨链至 ${toChain.shortName}`)}
         </button>
-      </div>
 
-      {/* To Chain + Output */}
-      <div className="rounded-2xl bg-[#F8F9FA] border border-[#E6E7EC] p-4 space-y-2.5">
-        <div className="flex items-center justify-between text-xs text-[#6B7280]">
-          <span>{t("To Chain", "目标链")}</span>
-          {etaSec ? (
-            <span className="inline-flex items-center gap-1 text-emerald-700 font-mono">
-              <Clock className="w-3 h-3" /> ~{etaSec}s
-            </span>
-          ) : null}
-        </div>
-        <div className="flex items-center gap-3">
-          <div className="flex-1 min-w-0 text-3xl font-mono font-semibold text-[#0B0D12] truncate">
-            {quoting ? (
-              <span className="inline-flex items-center gap-2 text-base text-[#6B7280]">
-                <Loader2 className="w-4 h-4 animate-spin" />
-                {t("Quoting…", "报价中…")}
-              </span>
-            ) : outFormatted ? (
-              Number(outFormatted).toLocaleString("en-US", { maximumFractionDigits: 6 })
-            ) : (
-              <span className="text-[#B5BBC7]">0.0</span>
-            )}
-          </div>
-          <select
-            aria-label="Destination Chain"
-            value={toChainId}
-            onChange={(e) => {
-              const next = Number(e.target.value);
-              if (next === fromChainId) setFromChainId(toChainId);
-              setToChainId(next);
-              setQuote(null);
-            }}
-            className="shrink-0 px-3 py-2 rounded-full bg-white border border-[#E2E4EA] text-xs font-semibold text-[#0B0D12] focus:outline-none cursor-pointer"
-          >
-            {BRIDGE_CHAINS.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.shortName}
-              </option>
-            ))}
-          </select>
-        </div>
-        {quote?.details?.currencyOut?.amountUsd && (
-          <div className="text-[11px] font-mono text-[#6B7280]">
-            ≈ ${Number(quote.details.currencyOut.amountUsd).toFixed(2)} · {outSymbol}
-          </div>
-        )}
-      </div>
-
-      {/* Route Summary */}
-      {quote && (
-        <div className="rounded-2xl bg-[#FAFAF8] border border-[#ECEEF2] px-4 py-3 text-xs space-y-1.5">
-          <div className="flex items-center justify-between text-[#525866]">
-            <span>{t("Bridge Route", "跨链路由")}</span>
-            <span className="font-mono font-semibold text-[#0B0D12]">
-              Relay Instant ({fromChain.shortName} → {toChain.shortName})
-            </span>
-          </div>
-          <div className="flex items-center justify-between text-[#525866]">
-            <span>{t("Estimated Fee", "预估手续费")}</span>
-            <span className="font-mono text-[#0B0D12]">
-              {feeUsd > 0 ? `~$${feeUsd.toFixed(3)}` : "<$0.05"}
-            </span>
-          </div>
-          <div className="flex items-center justify-between text-[#525866]">
-            <span>{t("Estimated Arrival", "预计到账时间")}</span>
-            <span className="font-mono text-emerald-700 font-semibold">~{etaSec || 3}s</span>
-          </div>
-        </div>
-      )}
-
-      {quoteErr && (
-        <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs text-amber-800 flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          <span>{quoteErr}</span>
-        </div>
-      )}
-
-      {txError && (
-        <div className="rounded-xl bg-red-50 border border-red-200 px-3.5 py-2.5 text-xs text-red-700 flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          <span className="break-all">{txError}</span>
-        </div>
-      )}
-
-      {statusMsg && (
-        <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3.5 py-2.5 text-xs text-emerald-800 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            {bridging ? (
-              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-            ) : (
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-            )}
-            <span>{statusMsg}</span>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            {txHash && (
-              <a
-                href={`${fromChain.explorer}/tx/${txHash}`}
-                target="_blank"
-                rel="noreferrer"
-                className="font-mono underline inline-flex items-center gap-0.5"
+        {/* Quick Chain Shortcuts with logos */}
+        <div className="pt-1 flex flex-wrap items-center justify-center gap-1.5">
+          {[
+            { from: 8453, to: 57073 },
+            { from: 42161, to: 57073 },
+            { from: 10, to: 57073 },
+            { from: 1, to: 57073 },
+            { from: 57073, to: 8453 },
+          ].map((p) => {
+            const fc = CHAIN_BY_ID.get(p.from)!;
+            const tc = CHAIN_BY_ID.get(p.to)!;
+            return (
+              <button
+                key={`${p.from}-${p.to}`}
+                type="button"
+                onClick={() => {
+                  setFromChainId(p.from);
+                  setToChainId(p.to);
+                  setQuote(null);
+                }}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F8F9FA] hover:bg-[#ECEEF2] border border-[#E6E7EC] text-[11px] font-medium text-[#525866] hover:text-[#0B0D12] transition"
               >
-                Src <ExternalLink className="w-3 h-3" />
-              </a>
-            )}
-            {destTxHash && (
-              <a
-                href={`${toChain.explorer}/tx/${destTxHash}`}
-                target="_blank"
-                rel="noreferrer"
-                className="font-mono underline inline-flex items-center gap-0.5"
-              >
-                Dst <ExternalLink className="w-3 h-3" />
-              </a>
-            )}
+                <img src={fc.logo} alt={fc.shortName} className="w-3.5 h-3.5 rounded-full object-cover" />
+                <span>{fc.shortName}</span>
+                <span className="opacity-50">→</span>
+                <img src={tc.logo} alt={tc.shortName} className="w-3.5 h-3.5 rounded-full object-cover" />
+                <span>{tc.shortName}</span>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Chain Selector Modal with Logos */}
+      {chainModalSide && (
+        <div
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setChainModalSide(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl bg-white border border-[#E2E4EA] shadow-2xl overflow-hidden flex flex-col max-h-[82vh]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="p-4 border-b border-[#ECEEF2] space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="font-semibold text-sm text-[#0B0D12]">
+                  {chainModalSide === "from"
+                    ? t("Select Origin Chain", "选择源链")
+                    : t("Select Destination Chain", "选择目标链")}
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setChainModalSide(null)}
+                  className="p-1.5 rounded-full hover:bg-[#F3F4F6] text-[#6B7280]"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              <div className="relative">
+                <Search className="w-4 h-4 text-[#8A909E] absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  autoFocus
+                  placeholder={t("Search 16 chains…", "搜索 16 条链…")}
+                  value={chainSearch}
+                  onChange={(e) => setChainSearch(e.target.value)}
+                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-[#F8F9FA] border border-[#E6E7EC] text-xs text-[#0B0D12] placeholder:text-[#8A909E] focus:outline-none focus:border-[#0B0D12]/30"
+                />
+              </div>
+            </div>
+
+            <div className="overflow-y-auto p-3 grid grid-cols-2 gap-2">
+              {filteredChains.map((c) => {
+                const isSelected =
+                  (chainModalSide === "from" ? fromChainId : toChainId) === c.id;
+                return (
+                  <button
+                    key={c.id}
+                    type="button"
+                    onClick={() => {
+                      if (chainModalSide === "from") {
+                        if (c.id === toChainId) setToChainId(fromChainId);
+                        setFromChainId(c.id);
+                      } else {
+                        if (c.id === fromChainId) setFromChainId(toChainId);
+                        setToChainId(c.id);
+                      }
+                      setQuote(null);
+                      setChainModalSide(null);
+                    }}
+                    className={`flex items-center gap-2.5 px-3 py-2.5 rounded-2xl border text-left transition ${
+                      isSelected
+                        ? "bg-emerald-50/70 border-emerald-500/40"
+                        : "bg-[#F8F9FA] border-[#ECEEF2] hover:border-[#0B0D12]/25 hover:bg-white"
+                    }`}
+                  >
+                    <img
+                      src={c.logo}
+                      alt={c.shortName}
+                      className="w-6 h-6 rounded-full object-cover shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-[#0B0D12] truncate">
+                        {c.shortName}
+                      </div>
+                      <div className="text-[10px] font-mono text-[#6B7280]">{c.nativeSymbol}</div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       )}
-
-      <button
-        type="button"
-        disabled={bridging || (isConnected && (!quote || quoting))}
-        onClick={handleBridge}
-        className="w-full py-3.5 rounded-full swiss-btn-primary text-sm font-semibold disabled:opacity-45 transition flex items-center justify-center gap-2"
-      >
-        {bridging && <Loader2 className="w-4 h-4 animate-spin" />}
-        {!isConnected
-          ? t("Connect Wallet", "连接钱包")
-          : quoting
-          ? t("Finding best bridge route…", "正在寻找最优跨链路径…")
-          : t(`Bridge to ${toChain.shortName}`, `跨链至 ${toChain.shortName}`)}
-      </button>
-
-      {/* Quick Chain Shortcuts */}
-      <div className="pt-1 flex flex-wrap items-center justify-center gap-1.5">
-        {[
-          { from: 8453, to: 57073, label: "Base → Ink" },
-          { from: 42161, to: 57073, label: "Arbitrum → Ink" },
-          { from: 10, to: 57073, label: "OP → Ink" },
-          { from: 1, to: 57073, label: "ETH → Ink" },
-          { from: 57073, to: 8453, label: "Ink → Base" },
-        ].map((p) => (
-          <button
-            key={p.label}
-            type="button"
-            onClick={() => {
-              setFromChainId(p.from);
-              setToChainId(p.to);
-              setQuote(null);
-            }}
-            className="px-2.5 py-1 rounded-full bg-[#F8F9FA] hover:bg-[#ECEEF2] border border-[#E6E7EC] text-[11px] font-medium text-[#525866] hover:text-[#0B0D12] transition"
-          >
-            {p.label}
-          </button>
-        ))}
-      </div>
-    </section>
+    </>
   );
 }

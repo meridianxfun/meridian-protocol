@@ -877,12 +877,15 @@ export function SwapPage({ initialMode = "swap" }: { initialMode?: "swap" | "bri
                     setInAddr(tok.address);
                     setTxError(null);
                   }}
-                  className={`shrink-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono border transition ${
+                  className={`shrink-0 inline-flex items-center gap-1.5 pl-1.5 pr-2.5 py-1 rounded-full text-[11px] font-mono border transition ${
                     isActive
                       ? "bg-[#0B0D12] text-white border-[#0B0D12]"
                       : "bg-[#F8F9FA] text-[#0B0D12] border-[#E6E7EC] hover:border-[#0B0D12]/40"
                   }`}
                 >
+                  <span className="scale-75 origin-center -my-1 -ml-0.5 flex items-center">
+                    {renderTokenBadge(tok, "sm")}
+                  </span>
                   <span className="font-semibold">{tok.displaySymbol}</span>
                   <span className="opacity-75">{formatTrunc(raw, tok.decimals, 4)}</span>
                 </button>
