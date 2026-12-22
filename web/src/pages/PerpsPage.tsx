@@ -204,6 +204,7 @@ export function PerpsPage() {
   const [userFills, setUserFills] = useState<UserFill[]>([]);
   const [portfolioTab, setPortfolioTab] = useState<"positions" | "orders" | "fills">("positions");
   const [approvedBuilderFee, setApprovedBuilderFee] = useState<number>(0);
+  const [builderReady, setBuilderReady] = useState<boolean>(false);
 
   // Action feedback
   const [submitting, setSubmitting] = useState(false);
@@ -510,6 +511,28 @@ export function PerpsPage() {
   }, [address]);
 
   useEffect(() => {
+    let active = true;
+    const checkBuilderBalance = async () => {
+      try {
+        const res = await hlInfo<any>({
+          type: "clearinghouseState",
+          user: MERIDIAN_BUILDER_ADDR,
+        });
+        const val = Number(res?.marginSummary?.accountValue || 0);
+        if (active) setBuilderReady(val >= 100);
+      } catch {
+        if (active) setBuilderReady(false);
+      }
+    };
+    checkBuilderBalance();
+    const id = window.setInterval(checkBuilderBalance, 60_000);
+    return () => {
+      active = false;
+      window.clearInterval(id);
+    };
+  }, []);
+
+  useEffect(() => {
     fetchAccount();
     if (!address) return;
     const id = window.setInterval(fetchAccount, 6000);
@@ -624,7 +647,7 @@ export function PerpsPage() {
         ],
         grouping: "na",
       };
-      if (approvedBuilderFee >= BUILDER_FEE_TENTHS_BP) {
+      if (builderReady && approvedBuilderFee >= BUILDER_FEE_TENTHS_BP) {
         orderPayload.builder = { b: MERIDIAN_BUILDER_ADDR, f: BUILDER_FEE_TENTHS_BP };
       }
 
@@ -750,7 +773,7 @@ export function PerpsPage() {
           </span>
           <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono text-[#6B7280]">
             <Activity className="w-3 h-3 text-emerald-600" />
-            {markets.length || 235} {t("markets", "市场")} · Hyperliquid L1 · 0.05% Builder
+            {markets.length || 235} {t("markets", "市场")} · Hyperliquid L1 · {builderReady ? "0.05% Builder" : "0% Fee"}
           </span>
         </div>
 
@@ -1314,15 +1337,17 @@ export function PerpsPage() {
                   </span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-slate-400">{t("MERIDIAN Builder", "MERIDIAN 路由费")}</span>
-                  <span className="font-semibold text-emerald-400">0.05%</span>
+                  <span className="text-slate-400">{t("MERIDIAN Fee", "MERIDIAN 费用")}</span>
+                  <span className="font-semibold text-emerald-400">
+                    {builderReady ? "0.05%" : "0% (Promo)"}
+                  </span>
                 </div>
               </div>
             </div>
 
             {/* Submit & Funding */}
             <div className="space-y-2.5">
-              {isConnected && approvedBuilderFee < BUILDER_FEE_TENTHS_BP && (
+              {builderReady && isConnected && approvedBuilderFee < BUILDER_FEE_TENTHS_BP && (
                 <button
                   type="button"
                   onClick={handleApproveBuilder}
