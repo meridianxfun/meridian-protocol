@@ -66,6 +66,11 @@ export function Footer() {
                   </Link>
                 </li>
                 <li>
+                  <Link to="/perps" className="hover:text-[#0B0D12] transition">
+                    {t("Perps Terminal", "永续合约 (Perps)")}
+                  </Link>
+                </li>
+                <li>
                   <Link to="/pools" className="hover:text-[#0B0D12] transition">
                     {t("Add Liquidity (LP)", "添加流动性 (LP)")}
                   </Link>

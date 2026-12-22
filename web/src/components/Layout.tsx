@@ -42,6 +42,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const isHome = location.pathname === "/";
   const isCreate = location.pathname === "/create";
   const isSwap = location.pathname.startsWith("/swap");
+  const isPerps = location.pathname.startsWith("/perps");
   const isPools = location.pathname.startsWith("/pools");
   const isTools = location.pathname.startsWith("/tools");
   const isTokens = location.pathname.startsWith("/tokens");
@@ -93,6 +94,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 }`}
               >
                 {t("Swap", "兑换")}
+              </Link>
+              <Link
+                to="/perps"
+                className={`px-2.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
+                  isPerps
+                    ? "bg-[#0B0D12] text-white"
+                    : "text-[#525866] hover:text-[#0B0D12] hover:bg-black/[0.04]"
+                }`}
+              >
+                {t("Perps", "永续")}
               </Link>
               <Link
                 to="/pools"
@@ -424,6 +435,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 {[
                   { label: t("Markets", "市场"), to: "/tokens" },
                   { label: t("Swap", "兑换"), to: "/swap" },
+                  { label: t("Perps (Hyperliquid)", "永续合约 (Perps)"), to: "/perps" },
                   { label: t("Add LP (Pools)", "添加流动性 (LP)"), to: "/pools" },
                   { label: t("Tools", "链上工具箱"), to: "/tools" },
                   { label: t("MeridianX Vaults", "MeridianX 杠杆金库"), to: "/deepx" },
