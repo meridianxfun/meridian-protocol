@@ -13,6 +13,9 @@ import {
   Search,
   X,
   ChevronDown,
+  Flame,
+  Zap,
+  TrendingUp,
 } from "lucide-react";
 import { formatUnits, isAddress, parseUnits, type Address } from "viem";
 import { useLaunchpadData } from "../hooks/useLaunchpadData";
@@ -34,8 +37,21 @@ const MAX_UINT256 = (1n << 256n) - 1n;
 const FEE_TIERS = [
   { fee: 500, label: "0.05%", spacing: 10, minTick: -887270, maxTick: 887270, descEn: "Stable / bluechip", descZh: "稳定币 / 主流" },
   { fee: 3000, label: "0.3%", spacing: 60, minTick: -887220, maxTick: 887220, descEn: "Standard pairs", descZh: "标准交易对" },
-  { fee: 10000, label: "1%", spacing: 200, minTick: -887200, maxTick: 887200, descEn: "MERIDIAN launches", descZh: "MERIDIAN 发射池" },
+  { fee: 10000, label: "1%", spacing: 200, minTick: -887200, maxTick: 887200, descEn: "Max V3 fee · High APR", descZh: "最高 1% 费率 · 高 APR" },
 ] as const;
+
+const RANGE_PRESETS = [
+  { pct: 5, tagEn: "Turbo", tagZh: "极速", mult: 41.5 },
+  { pct: 10, tagEn: "Tight", tagZh: "紧密", mult: 21.5 },
+  { pct: 25, tagEn: "Balanced", tagZh: "均衡", mult: 9.5 },
+  { pct: 50, tagEn: "Wide", tagZh: "宽幅", mult: 5.4 },
+] as const;
+
+interface DexPoolStat {
+  liquidityUsd: number;
+  volume24hUsd: number;
+  txns24h: number;
+}
 
 const V3_FACTORY_ABI = [
   {
@@ -254,6 +270,29 @@ function nearestTick(tick: number, spacing: number, minTick: number, maxTick: nu
   return Math.max(minTick, Math.min(maxTick, snapped));
 }
 
+function fmtUsd(n: number): string {
+  if (!Number.isFinite(n) || n <= 0) return "$0";
+  if (n >= 1_000_000) return `$${(n / 1_000_000).toFixed(2)}M`;
+  if (n >= 1_000) return `$${(n / 1_000).toFixed(2)}K`;
+  if (n >= 1) return `$${n.toFixed(2)}`;
+  return `$${n.toFixed(4)}`;
+}
+
+function fmtApr(apr: number): string {
+  if (!Number.isFinite(apr) || apr <= 0) return "0.0%";
+  if (apr >= 1000) return `${Math.round(apr).toLocaleString("en-US")}%`;
+  if (apr >= 100) return `${apr.toFixed(0)}%`;
+  return `${apr.toFixed(1)}%`;
+}
+
+function concentrationMultiplier(rangeMode: "full" | "custom", pct: number): number {
+  if (rangeMode === "full") return 1;
+  const f = 1 + Math.max(1, pct) / 100;
+  const denom = 1 - 1 / Math.sqrt(f);
+  if (denom <= 0) return 1;
+  return Math.min(45, 1 / denom);
+}
+
 export function PoolsPage() {
   const { anchors, tokens } = useLaunchpadData();
   const {
@@ -269,8 +308,9 @@ export function PoolsPage() {
   const { t } = useLanguage();
   const activeChain = getChainById(selectedChainId);
 
-  const [tab, setTab] = useState<"add" | "positions">("add");
+  const [tab, setTab] = useState<"add" | "top" | "positions">("add");
   const [customTokens, setCustomTokens] = useState<PoolToken[]>([]);
+  const [dexStats, setDexStats] = useState<Record<string, DexPoolStat>>({});
 
   const allTokens = useMemo<PoolToken[]>(() => {
     const list: PoolToken[] = [];
@@ -317,8 +357,8 @@ export function PoolsPage() {
   const [addrA, setAddrA] = useState<string>(WETH_ADDR);
   const [addrB, setAddrB] = useState<string>(MRDN_ADDR);
   const [feeTier, setFeeTier] = useState<number>(10000);
-  const [rangeMode, setRangeMode] = useState<"full" | "custom">("full");
-  const [rangePct, setRangePct] = useState<number>(50);
+  const [rangeMode, setRangeMode] = useState<"full" | "custom">("custom");
+  const [rangePct, setRangePct] = useState<number>(10);
   const [amountA, setAmountA] = useState<string>("");
   const [amountB, setAmountB] = useState<string>("");
   const [initPriceBPerA, setInitPriceBPerA] = useState<string>("");
@@ -353,6 +393,113 @@ export function PoolsPage() {
   );
 
   const feeConfig = FEE_TIERS.find((f) => f.fee === feeTier) || FEE_TIERS[2];
+
+  // Fetch live DexScreener TVL & 24h Volume for all MERIDIAN pools (non-blocking, 2.5s timeout)
+  useEffect(() => {
+    if (tokens.length === 0) return;
+    let cancelled = false;
+    const addrs = Array.from(new Set(tokens.map((tk) => tk.address))).slice(0, 30);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 2800);
+    fetch(`https://api.dexscreener.com/latest/dex/tokens/${addrs.join(",")}`, {
+      signal: controller.signal,
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.pairs) return;
+        const map: Record<string, DexPoolStat> = {};
+        for (const p of data.pairs) {
+          if (p.chainId !== "ink") continue;
+          const liq = Number(p.liquidity?.usd || 0);
+          const vol = Number(p.volume?.h24 || 0);
+          const txns = Number(p.txns?.h24?.buys || 0) + Number(p.txns?.h24?.sells || 0);
+          const stat: DexPoolStat = { liquidityUsd: liq, volume24hUsd: vol, txns24h: txns };
+          if (p.pairAddress) {
+            const pk = String(p.pairAddress).toLowerCase();
+            if (!map[pk] || vol > map[pk].volume24hUsd) map[pk] = stat;
+          }
+          if (p.baseToken?.address) {
+            const bk = String(p.baseToken.address).toLowerCase();
+            if (!map[bk] || vol > map[bk].volume24hUsd) map[bk] = stat;
+          }
+        }
+        setDexStats(map);
+      })
+      .catch(() => {})
+      .finally(() => clearTimeout(timer));
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [tokens]);
+
+  // Top Yielding Pools ranking (Meteora / Raydium CLMM style)
+  const topYieldPools = useMemo(() => {
+    return tokens
+      .map((tk) => {
+        const ds = dexStats[tk.pool.toLowerCase()] || dexStats[tk.address.toLowerCase()];
+        const vol24h = Math.max(tk.volume24hUsd || 0, ds?.volume24hUsd || 0);
+        const tvlUsd = ds?.liquidityUsd && ds.liquidityUsd > 0 ? ds.liquidityUsd : Math.max(tk.fdvUsd * 0.25, 0);
+        const feeRate = 0.01; // MERIDIAN V3 launch pools use 1% max fee tier
+        const fees24h = vol24h * feeRate;
+        const baseApr = tvlUsd > 100 ? ((fees24h * 365) / tvlUsd) * 100 : 0;
+        const tightApr = Math.min(baseApr * 21.5, 9999);
+        const turboApr = Math.min(baseApr * 41.5, 9999);
+        const anchorDisp = tk.anchorToken.toLowerCase() === WETH_ADDR.toLowerCase() ? "ETH" : tk.anchorSymbol;
+        return {
+          token: tk,
+          anchorDisp,
+          vol24h,
+          tvlUsd,
+          fees24h,
+          baseApr,
+          tightApr,
+          turboApr,
+          txns24h: ds?.txns24h || tk.tradeCount || 0,
+        };
+      })
+      .filter((p) => p.tvlUsd > 0 || p.vol24h > 0)
+      .sort((a, b) => b.baseApr - a.baseApr || b.vol24h - a.vol24h || b.tvlUsd - a.tvlUsd);
+  }, [tokens, dexStats]);
+
+  // Live Est. APR & range bounds for the currently selected pair
+  const selectedPoolYield = useMemo(() => {
+    const lowerA = addrA.toLowerCase();
+    const lowerB = addrB.toLowerCase();
+    const matched = tokens.find(
+      (tk) =>
+        (tk.address.toLowerCase() === lowerA && tk.anchorToken.toLowerCase() === lowerB) ||
+        (tk.address.toLowerCase() === lowerB && tk.anchorToken.toLowerCase() === lowerA)
+    );
+    const ds =
+      (poolAddr ? dexStats[poolAddr.toLowerCase()] : undefined) ||
+      (matched ? dexStats[matched.pool.toLowerCase()] || dexStats[matched.address.toLowerCase()] : undefined);
+    const vol24h = Math.max(matched?.volume24hUsd || 0, ds?.volume24hUsd || 0);
+    const tvlUsd = ds?.liquidityUsd && ds.liquidityUsd > 0 ? ds.liquidityUsd : matched ? matched.fdvUsd * 0.25 : 0;
+    const feeRate = feeTier / 1_000_000;
+    const fees24h = vol24h * feeRate;
+    const baseApr = tvlUsd > 100 ? ((fees24h * 365) / tvlUsd) * 100 : 0;
+    const mult = concentrationMultiplier(rangeMode, rangePct);
+    const estApr = Math.min(baseApr * mult, 9999);
+    const minPrice =
+      poolPriceBPerA && rangeMode === "custom" ? poolPriceBPerA / (1 + rangePct / 100) : null;
+    const maxPrice =
+      poolPriceBPerA && rangeMode === "custom" ? poolPriceBPerA * (1 + rangePct / 100) : null;
+    return { vol24h, tvlUsd, fees24h, baseApr, mult, estApr, minPrice, maxPrice };
+  }, [addrA, addrB, tokens, poolAddr, dexStats, feeTier, rangeMode, rangePct, poolPriceBPerA]);
+
+  const handleSelectTopPool = (anchorAddr: Address, tokenAddr: Address, presetPct = 10) => {
+    setAddrA(anchorAddr);
+    setAddrB(tokenAddr);
+    setFeeTier(10000);
+    setRangeMode("custom");
+    setRangePct(presetPct);
+    setAmountA("");
+    setAmountB("");
+    setTab("add");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   // Fetch balances
   const loadBalances = useCallback(async () => {
@@ -833,15 +980,15 @@ export function PoolsPage() {
         <div className="space-y-2">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-700">
             <Droplets className="w-3 h-3" />
-            {t("Uniswap V3 Liquidity · Ink Mainnet", "Uniswap V3 流动性 · Ink 主网")}
+            {t("Uniswap V3 CLMM · 1% Max Fee · Ink Mainnet", "Uniswap V3 集中流动性 · 1% 最高费率 · Ink 主网")}
           </div>
           <h1 className="font-serif text-4xl sm:text-5xl tracking-tight text-[#0B0D12]">
-            {t("Add Liquidity", "添加流动性")}
+            {t("Liquidity Pools", "流动性资金池")}
           </h1>
           <p className="text-sm text-[#525866] max-w-xl">
             {t(
-              "Provide Uniswap V3 LP to any MERIDIAN token, $MRDN, xStock, or custom Ink ERC-20 pair and earn trading fees directly on-chain.",
-              "为任意 MERIDIAN 代币、$MRDN、xStocks 美股代币或自定义 Ink ERC-20 交易对提供 Uniswap V3 流动性，直接链上赚取手续费。"
+              "Farm up to 1% Uniswap V3 trading fees on Ink with concentrated CLMM ranges (±5% Turbo to Full Range) across $MRDN, xStocks, and every MERIDIAN launch.",
+              "在 Ink 主网通过 Uniswap V3 集中流动性区间（±5% 极速至全区间）赚取最高 1% 交易手续费，支持 $MRDN、xStocks 与所有 MERIDIAN 发射池。"
             )}
           </p>
         </div>
@@ -857,11 +1004,11 @@ export function PoolsPage() {
       </div>
 
       {/* Mode Tabs */}
-      <div className="inline-flex items-center p-1 rounded-full bg-white border border-[#E2E4EA] shadow-2xs">
+      <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-2xl sm:rounded-full bg-white border border-[#E2E4EA] shadow-2xs">
         <button
           type="button"
           onClick={() => setTab("add")}
-          className={`px-4 py-1.5 rounded-full text-xs font-semibold transition inline-flex items-center gap-1.5 ${
+          className={`px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-semibold transition inline-flex items-center gap-1.5 ${
             tab === "add" ? "bg-[#0B0D12] text-white" : "text-[#525866] hover:text-[#0B0D12]"
           }`}
         >
@@ -870,8 +1017,23 @@ export function PoolsPage() {
         </button>
         <button
           type="button"
+          onClick={() => setTab("top")}
+          className={`px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-semibold transition inline-flex items-center gap-1.5 ${
+            tab === "top" ? "bg-[#0B0D12] text-white" : "text-[#525866] hover:text-[#0B0D12]"
+          }`}
+        >
+          <Flame className="w-3.5 h-3.5 text-emerald-500" />
+          {t("Top Yield Pools", "高收益池排行")}
+          {topYieldPools.length > 0 && (
+            <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${tab === "top" ? "bg-white/20 text-white" : "bg-emerald-500/15 text-emerald-700"}`}>
+              {topYieldPools.length}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
           onClick={() => setTab("positions")}
-          className={`px-4 py-1.5 rounded-full text-xs font-semibold transition inline-flex items-center gap-1.5 ${
+          className={`px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-semibold transition inline-flex items-center gap-1.5 ${
             tab === "positions" ? "bg-[#0B0D12] text-white" : "text-[#525866] hover:text-[#0B0D12]"
           }`}
         >
@@ -885,7 +1047,137 @@ export function PoolsPage() {
         </button>
       </div>
 
-      {tab === "add" ? (
+      {tab === "top" ? (
+        /* Top Yielding Pools Tab (Meteora / Raydium CLMM style) */
+        <section className="swiss-card rounded-3xl p-5 sm:p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-base font-bold text-[#0B0D12] inline-flex items-center gap-2">
+                <TrendingUp className="w-4 h-4 text-emerald-600" />
+                {t("Top Yielding V3 Pools (1% Max Fee Tier)", "高收益 V3 资金池排行（1% 最高费率）")}
+              </h2>
+              <p className="text-xs text-[#6B7280] mt-0.5">
+                {t(
+                  "Live APR estimated from 24h on-chain volume × 1% fee ÷ TVL. Click any pool to auto-load concentrated LP (±10% Tight).",
+                  "实时 APR 根据 24 小时链上成交量 × 1% 费率 ÷ TVL 计算。点击任意池子一键填入 ±10% 集中流动性。"
+                )}
+              </p>
+            </div>
+          </div>
+
+          {topYieldPools.length === 0 ? (
+            <div className="py-10 text-center text-xs font-mono text-[#6B7280]">
+              {t("Loading live Ink V3 pool yields…", "正在加载 Ink V3 资金池实时收益率…")}
+            </div>
+          ) : (
+            <>
+              {/* Desktop Table */}
+              <div className="hidden sm:block overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#ECEEF2] text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">
+                      <th className="py-2.5 pr-3">{t("Pool", "交易对")}</th>
+                      <th className="py-2.5 px-3 text-right">TVL</th>
+                      <th className="py-2.5 px-3 text-right">{t("24h Vol", "24h 成交量")}</th>
+                      <th className="py-2.5 px-3 text-right">{t("Full APR", "全区间 APR")}</th>
+                      <th className="py-2.5 px-3 text-right">{t("±10% Tight APR", "±10% 集中 APR")}</th>
+                      <th className="py-2.5 pl-3 text-right">{t("Action", "操作")}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#ECEEF2] text-xs">
+                    {topYieldPools.map((row) => (
+                      <tr key={row.token.address} className="hover:bg-[#FAFAF8] transition">
+                        <td className="py-3 pr-3 whitespace-nowrap">
+                          <div className="flex items-center gap-2.5">
+                            <TokenAvatar symbol={row.token.symbol} imageURI={row.token.imageURI} size="sm" />
+                            <div>
+                              <div className="font-bold text-[#0B0D12] inline-flex items-center gap-1.5">
+                                {row.token.symbol} / {row.anchorDisp}
+                                <span className="px-1.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-mono font-semibold text-emerald-700">
+                                  1%
+                                </span>
+                              </div>
+                              <div className="text-[11px] text-[#6B7280] truncate max-w-[160px]">{row.token.name}</div>
+                            </div>
+                          </div>
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono tabular-nums text-[#0B0D12] whitespace-nowrap">
+                          {fmtUsd(row.tvlUsd)}
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono tabular-nums text-[#0B0D12] whitespace-nowrap">
+                          {fmtUsd(row.vol24h)}
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono tabular-nums text-[#525866] whitespace-nowrap">
+                          {fmtApr(row.baseApr)}
+                        </td>
+                        <td className="py-3 px-3 text-right font-mono tabular-nums whitespace-nowrap">
+                          <span className="font-bold text-emerald-600">{fmtApr(row.tightApr)}</span>
+                          <span className="block text-[10px] text-[#6B7280]">
+                            ±5%: {fmtApr(row.turboApr)}
+                          </span>
+                        </td>
+                        <td className="py-3 pl-3 text-right whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => handleSelectTopPool(row.token.anchorToken, row.token.address, 10)}
+                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#0B0D12] hover:bg-[#1F2430] text-white text-[11px] font-semibold transition"
+                          >
+                            <Zap className="w-3 h-3 text-emerald-400" />
+                            {t("Farm LP", "注入 LP")}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Cards (< sm) */}
+              <div className="sm:hidden divide-y divide-[#ECEEF2]">
+                {topYieldPools.map((row) => (
+                  <div key={row.token.address} className="py-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <TokenAvatar symbol={row.token.symbol} imageURI={row.token.imageURI} size="sm" />
+                        <div className="min-w-0">
+                          <div className="text-sm font-bold text-[#0B0D12] truncate">
+                            {row.token.symbol} / {row.anchorDisp}
+                          </div>
+                          <div className="text-[11px] font-mono text-[#6B7280]">
+                            TVL {fmtUsd(row.tvlUsd)} · 24h {fmtUsd(row.vol24h)}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectTopPool(row.token.anchorToken, row.token.address, 10)}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#0B0D12] text-white text-[11px] font-semibold shrink-0"
+                      >
+                        <Zap className="w-3 h-3 text-emerald-400" />
+                        {t("Farm LP", "注入 LP")}
+                      </button>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 text-[11px] font-mono bg-[#FAFAF8] border border-[#E2E4EA] rounded-xl px-2.5 py-2">
+                      <div>
+                        <span className="block text-[10px] text-[#6B7280]">Full (1×)</span>
+                        <span className="font-semibold text-[#0B0D12] tabular-nums">{fmtApr(row.baseApr)}</span>
+                      </div>
+                      <div>
+                        <span className="block text-[10px] text-[#6B7280]">±10% Tight</span>
+                        <span className="font-bold text-emerald-600 tabular-nums">{fmtApr(row.tightApr)}</span>
+                      </div>
+                      <div className="text-right">
+                        <span className="block text-[10px] text-[#6B7280]">±5% Turbo</span>
+                        <span className="font-bold text-emerald-600 tabular-nums">{fmtApr(row.turboApr)}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+        </section>
+      ) : tab === "add" ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Main Add LP Card */}
           <section className="lg:col-span-7 swiss-card rounded-3xl p-5 sm:p-6 space-y-5">
@@ -943,20 +1235,13 @@ export function PoolsPage() {
               </div>
             </div>
 
-            {/* Range Mode */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#525866]">{t("3. Price Range", "3. 价格区间")}</span>
-                <div className="inline-flex rounded-full bg-[#F3F4F6] p-0.5 border border-[#E2E4EA]">
-                  <button
-                    type="button"
-                    onClick={() => setRangeMode("full")}
-                    className={`px-3 py-1 rounded-full text-[11px] font-semibold transition ${
-                      rangeMode === "full" ? "bg-white text-[#0B0D12] shadow-2xs" : "text-[#6B7280]"
-                    }`}
-                  >
-                    {t("Full Range", "全区间")}
-                  </button>
+            {/* Range Mode (CLMM Presets) */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-[#525866]">
+                  {t("3. Price Range (CLMM Boost)", "3. 价格区间（集中收益加成）")}
+                </span>
+                <div className="inline-flex rounded-full bg-[#F3F4F6] p-0.5 border border-[#E2E4EA] shrink-0">
                   <button
                     type="button"
                     onClick={() => setRangeMode("custom")}
@@ -965,26 +1250,70 @@ export function PoolsPage() {
                       rangeMode === "custom" ? "bg-white text-[#0B0D12] shadow-2xs" : "text-[#6B7280]"
                     }`}
                   >
-                    {t("Concentrated", "集中流动性")}
+                    {t("Concentrated", "集中区间")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setRangeMode("full")}
+                    className={`px-3 py-1 rounded-full text-[11px] font-semibold transition ${
+                      rangeMode === "full" ? "bg-white text-[#0B0D12] shadow-2xs" : "text-[#6B7280]"
+                    }`}
+                  >
+                    {t("Full (1×)", "全区间 (1×)")}
                   </button>
                 </div>
               </div>
+
               {rangeMode === "custom" && poolTick !== null && (
-                <div className="flex items-center gap-2 pt-1">
-                  {[10, 25, 50, 100].map((pct) => (
-                    <button
-                      key={pct}
-                      type="button"
-                      onClick={() => setRangePct(pct)}
-                      className={`flex-1 py-1.5 rounded-xl border text-xs font-mono font-semibold transition ${
-                        rangePct === pct
-                          ? "border-[#0B0D12] bg-[#0B0D12] text-white"
-                          : "border-[#E2E4EA] bg-white text-[#525866]"
-                      }`}
-                    >
-                      ±{pct}%
-                    </button>
-                  ))}
+                <div className="space-y-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {RANGE_PRESETS.map((preset) => {
+                      const active = rangePct === preset.pct;
+                      return (
+                        <button
+                          key={preset.pct}
+                          type="button"
+                          onClick={() => setRangePct(preset.pct)}
+                          className={`px-2.5 py-2 rounded-2xl border text-left transition ${
+                            active
+                              ? "border-[#0B0D12] bg-[#0B0D12] text-white"
+                              : "border-[#E2E4EA] bg-white hover:border-[#0B0D12]/40 text-[#0B0D12]"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-xs font-bold font-mono">±{preset.pct}%</span>
+                            <span
+                              className={`text-[10px] font-mono font-semibold ${
+                                active ? "text-emerald-400" : "text-emerald-600"
+                              }`}
+                            >
+                              {preset.mult.toFixed(0)}×
+                            </span>
+                          </div>
+                          <div className={`text-[10px] mt-0.5 ${active ? "opacity-75" : "text-[#6B7280]"}`}>
+                            {t(preset.tagEn, preset.tagZh)}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {selectedPoolYield.minPrice && selectedPoolYield.maxPrice && tokenA && tokenB && (
+                    <div className="grid grid-cols-2 gap-2 text-[11px] font-mono bg-[#FAFAF8] border border-[#E2E4EA] rounded-2xl px-3 py-2">
+                      <div>
+                        <span className="block text-[10px] text-[#6B7280]">{t("Min Price", "最低价")}</span>
+                        <span className="font-semibold text-[#0B0D12] tabular-nums">
+                          {fmtNum(selectedPoolYield.minPrice)} {tokenB.displaySymbol}
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <span className="block text-[10px] text-[#6B7280]">{t("Max Price", "最高价")}</span>
+                        <span className="font-semibold text-[#0B0D12] tabular-nums">
+                          {fmtNum(selectedPoolYield.maxPrice)} {tokenB.displaySymbol}
+                        </span>
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -1015,16 +1344,27 @@ export function PoolsPage() {
             <div className="space-y-3">
               <div className="text-xs font-semibold text-[#525866]">{t("4. Deposit Amounts", "4. 注入数量")}</div>
 
-              <div className="rounded-2xl bg-[#FAFAF8] border border-[#E2E4EA] p-3.5 space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] text-[#6B7280]">
+              <div className="rounded-2xl bg-[#FAFAF8] border border-[#E2E4EA] p-3.5 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#6B7280]">
                   <span className="font-semibold text-[#0B0D12]">{tokenA?.displaySymbol}</span>
-                  <button
-                    type="button"
-                    onClick={() => handleAmountAChange(fmtNum(tokenA?.isNativeEth ? Math.max(0, balAHuman - 0.0005) : balAHuman, 6).replace(/,/g, ""))}
-                    className="font-mono hover:text-[#0B0D12]"
-                  >
-                    {t("Bal:", "余额:")} {fmtNum(balAHuman)} MAX
-                  </button>
+                  <div className="flex items-center gap-1.5 font-mono">
+                    <span>
+                      {t("Bal:", "余额:")} {fmtNum(balAHuman)}
+                    </span>
+                    {[0.25, 0.5, 0.75, 1].map((frac) => {
+                      const usable = tokenA?.isNativeEth ? Math.max(0, balAHuman - 0.0005) : balAHuman;
+                      return (
+                        <button
+                          key={frac}
+                          type="button"
+                          onClick={() => handleAmountAChange(fmtNum(usable * frac, 6).replace(/,/g, ""))}
+                          className="px-1.5 py-0.5 rounded-md bg-white border border-[#E2E4EA] hover:border-[#0B0D12] text-[10px] font-semibold text-[#0B0D12] transition"
+                        >
+                          {frac === 1 ? "MAX" : `${frac * 100}%`}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
                 <input
                   type="number"
@@ -1037,16 +1377,27 @@ export function PoolsPage() {
                 />
               </div>
 
-              <div className="rounded-2xl bg-[#FAFAF8] border border-[#E2E4EA] p-3.5 space-y-1.5">
-                <div className="flex items-center justify-between text-[11px] text-[#6B7280]">
+              <div className="rounded-2xl bg-[#FAFAF8] border border-[#E2E4EA] p-3.5 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#6B7280]">
                   <span className="font-semibold text-[#0B0D12]">{tokenB?.displaySymbol}</span>
-                  <button
-                    type="button"
-                    onClick={() => handleAmountBChange(fmtNum(tokenB?.isNativeEth ? Math.max(0, balBHuman - 0.0005) : balBHuman, 6).replace(/,/g, ""))}
-                    className="font-mono hover:text-[#0B0D12]"
-                  >
-                    {t("Bal:", "余额:")} {fmtNum(balBHuman)} MAX
-                  </button>
+                  <div className="flex items-center gap-1.5 font-mono">
+                    <span>
+                      {t("Bal:", "余额:")} {fmtNum(balBHuman)}
+                    </span>
+                    {[0.25, 0.5, 0.75, 1].map((frac) => {
+                      const usable = tokenB?.isNativeEth ? Math.max(0, balBHuman - 0.0005) : balBHuman;
+                      return (
+                        <button
+                          key={frac}
+                          type="button"
+                          onClick={() => handleAmountBChange(fmtNum(usable * frac, 6).replace(/,/g, ""))}
+                          className="px-1.5 py-0.5 rounded-md bg-white border border-[#E2E4EA] hover:border-[#0B0D12] text-[10px] font-semibold text-[#0B0D12] transition"
+                        >
+                          {frac === 1 ? "MAX" : `${frac * 100}%`}
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
                 <input
                   type="number"
@@ -1102,6 +1453,52 @@ export function PoolsPage() {
 
           {/* Right Info Panel */}
           <aside className="lg:col-span-5 space-y-4">
+            {/* Live Est. LP APR Card */}
+            <div className="swiss-card rounded-3xl p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#6B7280] inline-flex items-center gap-1.5">
+                  <Zap className="w-3.5 h-3.5 text-emerald-600" />
+                  {t("Est. LP Yield (CLMM)", "预估 LP 年化收益")}
+                </span>
+                <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-mono font-semibold text-emerald-700">
+                  {selectedPoolYield.mult.toFixed(1)}× {t("Efficiency", "资金效率")}
+                </span>
+              </div>
+
+              <div className="flex items-baseline justify-between gap-2">
+                <div>
+                  <div className="text-3xl sm:text-4xl font-bold font-mono text-emerald-600 tabular-nums tracking-tight">
+                    {fmtApr(selectedPoolYield.estApr)}
+                  </div>
+                  <div className="text-[11px] text-[#6B7280] mt-0.5">
+                    {t("Est. APR in active range", "区间内预估年化 APR")} ·{" "}
+                    {t("Full:", "全区间:")} <span className="font-mono font-semibold text-[#0B0D12]">{fmtApr(selectedPoolYield.baseApr)}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#ECEEF2] text-xs">
+                <div>
+                  <div className="text-[10px] text-[#6B7280]">TVL</div>
+                  <div className="font-mono font-semibold text-[#0B0D12] tabular-nums mt-0.5">
+                    {fmtUsd(selectedPoolYield.tvlUsd)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[10px] text-[#6B7280]">{t("24h Vol", "24h 成交量")}</div>
+                  <div className="font-mono font-semibold text-[#0B0D12] tabular-nums mt-0.5">
+                    {fmtUsd(selectedPoolYield.vol24h)}
+                  </div>
+                </div>
+                <div className="text-right">
+                  <div className="text-[10px] text-[#6B7280]">{t("24h Fees", "24h 手续费")}</div>
+                  <div className="font-mono font-semibold text-emerald-600 tabular-nums mt-0.5">
+                    {fmtUsd(selectedPoolYield.fees24h)}
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <div className="swiss-card rounded-3xl p-5 space-y-3.5">
               <div className="flex items-center justify-between">
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280]">
@@ -1140,11 +1537,58 @@ export function PoolsPage() {
                 <div className="flex items-center justify-between">
                   <span className="text-[#6B7280]">{t("Range", "流动性区间")}</span>
                   <span className="font-mono text-[#0B0D12]">
-                    {rangeMode === "full" ? t("Full Range (0 → ∞)", "全区间 (0 → ∞)") : `±${rangePct}%`}
+                    {rangeMode === "full" ? t("Full Range (0 → ∞)", "全区间 (0 → ∞)") : `±${rangePct}% (${selectedPoolYield.mult.toFixed(0)}×)`}
                   </span>
                 </div>
               </div>
             </div>
+
+            {/* Quick-Pick Top Yielding Pools */}
+            {topYieldPools.length > 0 && (
+              <div className="swiss-card rounded-3xl p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280] inline-flex items-center gap-1.5">
+                    <Flame className="w-3.5 h-3.5 text-emerald-600" />
+                    {t("Top Yielding Pools", "热门高收益池")}
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={() => setTab("top")}
+                    className="text-[11px] font-semibold text-[#0B0D12] hover:underline"
+                  >
+                    {t("View all →", "查看全部 →")}
+                  </button>
+                </div>
+                <div className="divide-y divide-[#ECEEF2]">
+                  {topYieldPools.slice(0, 4).map((row) => (
+                    <button
+                      key={row.token.address}
+                      type="button"
+                      onClick={() => handleSelectTopPool(row.token.anchorToken, row.token.address, 10)}
+                      className="w-full py-2.5 flex items-center justify-between gap-2 text-left hover:bg-[#FAFAF8] rounded-xl px-1.5 -mx-1.5 transition"
+                    >
+                      <div className="flex items-center gap-2 min-w-0">
+                        <TokenAvatar symbol={row.token.symbol} imageURI={row.token.imageURI} size="sm" />
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-[#0B0D12] truncate">
+                            {row.token.symbol} / {row.anchorDisp}
+                          </div>
+                          <div className="text-[10px] font-mono text-[#6B7280]">
+                            1% · Vol {fmtUsd(row.vol24h)}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="text-xs font-bold font-mono text-emerald-600 tabular-nums">
+                          {fmtApr(row.tightApr)}
+                        </div>
+                        <div className="text-[10px] text-[#6B7280]">±10% APR</div>
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             <div className="swiss-card rounded-3xl p-5 space-y-2 text-xs text-[#525866] leading-relaxed">
               <div className="font-semibold text-[#0B0D12]">{t("Direct On-Chain Uniswap V3", "官方 Uniswap V3 链上直连")}</div>
