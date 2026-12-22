@@ -20,6 +20,7 @@ const ToolsPage = lazy(() => import("./pages/ToolsPage").then((m) => ({ default:
 const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage").then((m) => ({ default: m.AnalyticsPage })));
 const FlywheelPage = lazy(() => import("./pages/FlywheelPage").then((m) => ({ default: m.FlywheelPage })));
 const PerpsPage = lazy(() => import("./pages/PerpsPage").then((m) => ({ default: m.PerpsPage })));
+const TerminalPage = lazy(() => import("./pages/TerminalPage").then((m) => ({ default: m.TerminalPage })));
 
 function PageLoader() {
   return (
@@ -80,6 +81,7 @@ export default function App() {
                 <Route path="/create" element={<CreatePage />} />
                 <Route path="/swap" element={<SwapPage />} />
                 <Route path="/perps" element={<PerpsPage />} />
+                <Route path="/terminal" element={<TerminalPage />} />
                 <Route path="/bridge" element={<SwapPage initialMode="bridge" />} />
                 <Route path="/pools" element={<PoolsPage />} />
                 <Route path="/tools" element={<ToolsPage />} />

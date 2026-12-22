@@ -66,6 +66,11 @@ export function Footer() {
                   </Link>
                 </li>
                 <li>
+                  <Link to="/terminal" className="hover:text-[#0B0D12] transition">
+                    {t("Ink Pro Terminal", "Ink 专业终端")}
+                  </Link>
+                </li>
+                <li>
                   <Link to="/perps" className="hover:text-[#0B0D12] transition">
                     {t("Perps Terminal", "永续合约 (Perps)")}
                   </Link>
