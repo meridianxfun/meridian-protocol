@@ -222,8 +222,8 @@ const QUOTER_ABI = [
 ] as const;
 
 export function TerminalPage() {
-  const { tokens: meridianTokens, publicClient, ethUsdPrice } = useLaunchpadData();
-  const { address, isConnected, walletClient, chainId, selectedChainId, switchChain, setShowConnectModal } = useWallet();
+  const { tokens: meridianTokens } = useLaunchpadData();
+  const { address, isConnected, walletClient, publicClient, chainId, selectedChainId, switchChain, setShowConnectModal } = useWallet();
   const { t } = useLanguage();
   const navigate = useNavigate();
 
@@ -429,10 +429,10 @@ export function TerminalPage() {
     for (const mt of meridianTokens) {
       const addr = mt.address.toLowerCase();
       const existing = map.get(addr);
-      const mcap = mt.marketCapUsd || existing?.mcapUsd || 0;
+      const mcap = mt.fdvUsd || existing?.mcapUsd || 0;
       const vol24 = mt.volume24hUsd || existing?.vol.h24 || 0;
-      const liq = mt.liquidityUsd || existing?.liqUsd || 0;
-      const chg24 = mt.priceChange24h ?? existing?.chg.h24 ?? 0;
+      const liq = existing?.liqUsd || Math.min(mcap * 0.45, mcap);
+      const chg24 = existing?.chg.h24 ?? 0;
 
       if (existing) {
         map.set(addr, {
@@ -448,7 +448,7 @@ export function TerminalPage() {
         map.set(addr, {
           id: addr,
           address: addr,
-          poolAddress: mt.poolAddress || "",
+          poolAddress: mt.pool || "",
           symbol: mt.symbol,
           name: mt.name,
           quoteSymbol: mt.anchorSymbol || "ETH",
@@ -461,8 +461,8 @@ export function TerminalPage() {
           createdAtMs: mt.createdAt ? mt.createdAt * 1000 : 0,
           vol: { m5: vol24 * 0.02, h1: vol24 * 0.12, h6: vol24 * 0.4, h24: vol24 },
           chg: { m5: 0, h1: chg24 * 0.25, h6: chg24 * 0.6, h24: chg24 },
-          buys: { m5: 0, h1: 0, h6: 0, h24: mt.txCount24h ? Math.ceil(mt.txCount24h * 0.55) : 0 },
-          sells: { m5: 0, h1: 0, h6: 0, h24: mt.txCount24h ? Math.floor(mt.txCount24h * 0.45) : 0 },
+          buys: { m5: 0, h1: 0, h6: 0, h24: 0 },
+          sells: { m5: 0, h1: 0, h6: 0, h24: 0 },
           buyers24h: 0,
           sellers24h: 0,
           sparkline: buildSparkline({
@@ -1111,9 +1111,11 @@ export function TerminalPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3 text-slate-300">
-            <span>
-              ETH <b className="text-white">${(dockPrices.eth || ethUsdPrice || 0).toLocaleString("en-US", { maximumFractionDigits: 1 })}</b>
-            </span>
+            {dockPrices.eth > 0 && (
+              <span>
+                ETH <b className="text-white">${dockPrices.eth.toLocaleString("en-US", { maximumFractionDigits: 1 })}</b>
+              </span>
+            )}
             {dockPrices.btc > 0 && (
               <span>
                 BTC <b className="text-white">${dockPrices.btc.toLocaleString("en-US", { maximumFractionDigits: 0 })}</b>
