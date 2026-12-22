@@ -8,6 +8,7 @@ import { SUPPORTED_CHAINS, getChainById } from "../config/chains";
 import { ConnectModal } from "./ConnectModal";
 import { FaucetModal } from "./FaucetModal";
 import { Footer } from "./Footer";
+import { LiveActivityTape } from "./LiveActivityTape";
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
@@ -495,6 +496,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       )}
+
+      {/* Live On-Chain Activity Tape */}
+      <LiveActivityTape />
 
       {/* Page Body */}
       <div className="flex-1 w-full pb-24 md:pb-12 relative z-10">

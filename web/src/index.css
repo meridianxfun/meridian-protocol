@@ -582,3 +582,22 @@ html.dark select option {
   background-color: #11141c;
   color: #f5f7fa;
 }
+
+/* Live On-Chain Activity Tape Marquee */
+@keyframes meridianTape {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.meridian-tape-track {
+  width: max-content;
+  animation: meridianTape 42s linear infinite;
+}
+
+.meridian-tape-track:hover {
+  animation-play-state: paused;
+}

@@ -13,6 +13,7 @@ import {
   Plus,
   X,
   ExternalLink,
+  Star,
 } from "lucide-react";
 import { STOCK_META, getPairTicker } from "../config/stocks";
 import { StockBadge, TokenAvatar, OfficialTokenBadge, isOfficialToken, formatUsd } from "./Brand";
@@ -20,7 +21,7 @@ import { useLanguage } from "../context/LanguageContext";
 import type { TokenItem, AnchorMarketItem } from "../hooks/useLaunchpadData";
 
 export type SortMode = "mcap" | "new" | "volume";
-type MarketTab = "top" | "new" | "volume" | "holders" | "antisnipe";
+type MarketTab = "top" | "new" | "volume" | "graduated" | "burned" | "watchlist" | "holders" | "antisnipe";
 type CategoryFilter = "all" | "stock" | "crypto";
 type ViewMode = "grid" | "list";
 
@@ -75,6 +76,27 @@ export function TokenExplorer({
   const [morePairsOpen, setMorePairsOpen] = useState(false);
   const [pairSearch, setPairSearch] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [watchlist, setWatchlist] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem("meridian_watchlist_v1");
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.map((x) => String(x).toLowerCase()) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const toggleWatch = (e: React.MouseEvent, addr: string) => {
+    e.stopPropagation();
+    const low = addr.toLowerCase();
+    setWatchlist((prev) => {
+      const next = prev.includes(low) ? prev.filter((x) => x !== low) : [...prev, low];
+      try {
+        localStorage.setItem("meridian_watchlist_v1", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
 
   const dropdownRef = useRef<HTMLDivElement>(null);
   const trendingRef = useRef<HTMLOListElement>(null);
@@ -197,6 +219,14 @@ export function TokenExplorer({
       const pairCat = STOCK_META[t.anchorSymbol]?.category || "stock";
       if (category !== "all" && pairCat !== category) return false;
       if (pairFilter !== "ALL" && t.anchorSymbol !== pairFilter) return false;
+      if (tab === "watchlist" && !watchlist.includes(t.address.toLowerCase())) return false;
+      if (tab === "graduated") {
+        const lower = t.address.toLowerCase();
+        const isBonded =
+          lower === "0xe7d95af2a587407fcefc732c8755c3a693bf37e6" || t.fdvUsd >= 69000;
+        if (!isBonded) return false;
+      }
+      if (tab === "burned" && (t.totalTokensBurned || 0) <= 0) return false;
       if (tab === "holders" && t.feeMode !== 0) return false;
       if (tab === "antisnipe" && !t.antiSnipe) return false;
       if (!q) return true;
@@ -210,6 +240,7 @@ export function TokenExplorer({
     });
 
     list = [...list].sort((a, b) => {
+      if (tab === "burned") return (b.totalTokensBurned || 0) - (a.totalTokensBurned || 0);
       if (sort === "mcap") return b.fdvUsd - a.fdvUsd;
       if (sort === "new") return b.createdAt - a.createdAt;
       if (b.volume24hUsd !== a.volume24hUsd) return b.volume24hUsd - a.volume24hUsd;
@@ -217,7 +248,7 @@ export function TokenExplorer({
     });
 
     return list;
-  }, [tokens, query, sort, tab, category, pairFilter]);
+  }, [tokens, query, sort, tab, category, pairFilter, watchlist]);
 
   const copyAddr = (e: React.MouseEvent, addr: string) => {
     e.stopPropagation();
@@ -426,6 +457,9 @@ export function TokenExplorer({
                 ["top", t("Top", "热门")],
                 ["new", t("New", "最新")],
                 ["volume", t("Vol", "成交量")],
+                ["graduated", t("Graduated", "已毕业")],
+                ["burned", t("Highest Burn", "销毁最高")],
+                ["watchlist", watchlist.length > 0 ? `★ ${t("Watchlist", "自选")} (${watchlist.length})` : `★ ${t("Watchlist", "自选")}`],
                 ["holders", t("Pays holders", "持币分红")],
                 ["antisnipe", t("Anti-snipe", "防狙击")],
               ] as const
@@ -751,18 +785,32 @@ export function TokenExplorer({
                         {t.name} · {getPairTicker(t.anchorSymbol)}
                       </div>
                     </div>
-                    <button
-                      type="button"
-                      onClick={(e) => copyAddr(e, t.address)}
-                      title="Copy contract address"
-                      className="p-1.5 rounded-lg text-[#8A909E] hover:text-[#0B0D12] hover:bg-[#F3F4F6] transition shrink-0"
-                    >
-                      {copiedId === t.address ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-600" />
-                      ) : (
-                        <Copy className="w-3.5 h-3.5" />
-                      )}
-                    </button>
+                    <div className="flex items-center gap-0.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={(e) => toggleWatch(e, t.address)}
+                        title={watchlist.includes(t.address.toLowerCase()) ? "Remove from watchlist" : "Add to watchlist"}
+                        className={`p-1.5 rounded-lg transition ${
+                          watchlist.includes(t.address.toLowerCase())
+                            ? "text-amber-500 bg-amber-50"
+                            : "text-[#8A909E] hover:text-amber-500 hover:bg-[#F3F4F6]"
+                        }`}
+                      >
+                        <Star className={`w-3.5 h-3.5 ${watchlist.includes(t.address.toLowerCase()) ? "fill-amber-400" : ""}`} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => copyAddr(e, t.address)}
+                        title="Copy contract address"
+                        className="p-1.5 rounded-lg text-[#8A909E] hover:text-[#0B0D12] hover:bg-[#F3F4F6] transition shrink-0"
+                      >
+                        {copiedId === t.address ? (
+                          <Check className="w-3.5 h-3.5 text-emerald-600" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
                   </div>
 
                   <div className="pt-2 border-t border-[#F0F1F4] space-y-2">
