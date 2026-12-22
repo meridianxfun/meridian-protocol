@@ -18,6 +18,7 @@ const LeaderboardPage = lazy(() => import("./pages/LeaderboardPage").then((m) =>
 const PoolsPage = lazy(() => import("./pages/PoolsPage").then((m) => ({ default: m.PoolsPage })));
 const ToolsPage = lazy(() => import("./pages/ToolsPage").then((m) => ({ default: m.ToolsPage })));
 const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage").then((m) => ({ default: m.AnalyticsPage })));
+const FlywheelPage = lazy(() => import("./pages/FlywheelPage").then((m) => ({ default: m.FlywheelPage })));
 
 function PageLoader() {
   return (
@@ -85,6 +86,7 @@ export default function App() {
                 <Route path="/burn" element={<BurnPage />} />
                 <Route path="/leaderboard" element={<LeaderboardPage />} />
                 <Route path="/analytics" element={<AnalyticsPage />} />
+                <Route path="/flywheel" element={<FlywheelPage />} />
                 <Route path="/profile" element={<ProfilePage />} />
                 <Route path="/docs" element={<DocsPage />} />
                 <Route path="/docs/:slug" element={<DocsPage />} />

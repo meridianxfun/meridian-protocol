@@ -93,6 +93,11 @@ export function Footer() {
               <h3 className="text-sm font-semibold text-[#0B0D12]">{t("Resources", "资源")}</h3>
               <ul className="space-y-2.5 text-sm text-[#4B5563]">
                 <li>
+                  <Link to="/flywheel" className="hover:text-[#0B0D12] transition">
+                    {t("Flywheel", "飞轮机制")}
+                  </Link>
+                </li>
+                <li>
                   <Link to="/analytics" className="hover:text-[#0B0D12] transition">
                     {t("Protocol Analytics", "协议数据看板")}
                   </Link>
