@@ -292,7 +292,7 @@ export function FlywheelPage() {
             <img
               src="/flywheel-hero.webp"
               alt="MERIDIAN Engraved Kinetic Flywheel"
-              className="w-full h-full object-cover object-[76%_50%] scale-[1.12] transition-transform duration-700 ease-out group-hover:scale-[1.16]"
+              className="w-full h-full object-cover object-[86%_46%] scale-[1.26] transition-transform duration-700 ease-out group-hover:scale-[1.3]"
               loading="eager"
               decoding="async"
             />
@@ -302,14 +302,14 @@ export function FlywheelPage() {
               className="pointer-events-none absolute inset-0"
               style={{
                 background:
-                  "linear-gradient(180deg, rgba(253,251,245,0.08) 0%, rgba(253,251,245,0) 55%, rgba(11,13,18,0.18) 100%)",
+                  "linear-gradient(180deg, rgba(253,251,245,0.06) 0%, rgba(253,251,245,0) 55%, rgba(11,13,18,0.28) 100%)",
               }}
             />
-            <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/85 backdrop-blur-md border border-[#E6E7EC] text-[10px] font-mono font-semibold text-[#0B0D12] shadow-xs">
+            <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/92 backdrop-blur-md border border-[#E6E7EC] text-[10px] font-mono font-semibold text-[#0B0D12] shadow-xs">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
               1% V3 FEES → BURN + 3× STAKE
             </div>
-            <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-[#0B0D12]/82 backdrop-blur-md border border-white/15 text-white">
+            <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-[#0B0D12]/90 backdrop-blur-md border border-white/15 text-white shadow-md">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="text-[11px] font-mono font-bold text-emerald-400">
                   $MRDN
