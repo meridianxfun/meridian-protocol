@@ -4,14 +4,17 @@ import * as hl from "@nktkas/hyperliquid";
 import {
   createChart,
   CandlestickSeries,
+  HistogramSeries,
   ColorType,
   type IChartApi,
   type ISeriesApi,
   type UTCTimestamp,
 } from "lightweight-charts";
 import {
+  Activity,
   ArrowUpRight,
   ChevronDown,
+  Flame,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -30,6 +33,17 @@ const BUILDER_FEE_TENTHS_BP = 50; // 0.05% (5 bps)
 const FEATURED_COINS = ["BTC", "ETH", "SOL", "HYPE", "SUI", "DOGE", "ARB", "XRP"];
 const INTERVALS = ["1m", "5m", "15m", "1h", "4h", "1d"] as const;
 type CandleInterval = (typeof INTERVALS)[number];
+
+const COIN_COLORS: Record<string, string> = {
+  BTC: "from-amber-400 to-orange-500",
+  ETH: "from-indigo-400 to-violet-600",
+  SOL: "from-emerald-400 to-purple-500",
+  HYPE: "from-teal-300 to-emerald-500",
+  SUI: "from-sky-400 to-blue-600",
+  DOGE: "from-yellow-400 to-amber-500",
+  ARB: "from-blue-400 to-indigo-600",
+  XRP: "from-slate-400 to-slate-600",
+};
 
 interface PerpMarket {
   index: number;
@@ -126,6 +140,18 @@ function formatSigPrice(px: number): string {
   return px.toPrecision(5);
 }
 
+function CoinBadge({ coin, size = "md" }: { coin: string; size?: "sm" | "md" }) {
+  const grad = COIN_COLORS[coin] || "from-emerald-400 to-teal-600";
+  const dim = size === "sm" ? "w-5 h-5 text-[9px]" : "w-8 h-8 text-xs";
+  return (
+    <span
+      className={`${dim} rounded-full bg-gradient-to-br ${grad} text-white font-mono font-extrabold inline-flex items-center justify-center shrink-0 shadow-xs`}
+    >
+      {coin.slice(0, 2)}
+    </span>
+  );
+}
+
 export function PerpsPage() {
   const { address, isConnected, walletClient, setShowConnectModal } = useWallet();
   const { t } = useLanguage();
@@ -135,6 +161,7 @@ export function PerpsPage() {
   const [marketPickerOpen, setMarketPickerOpen] = useState(false);
   const [marketSearch, setMarketSearch] = useState("");
   const [interval, setIntervalState] = useState<CandleInterval>("15m");
+  const [ohlcStats, setOhlcStats] = useState<{ o: number; h: number; l: number; c: number } | null>(null);
 
   const [bids, setBids] = useState<BookLevel[]>([]);
   const [asks, setAsks] = useState<BookLevel[]>([]);
@@ -168,6 +195,7 @@ export function PerpsPage() {
   const chartContainerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRef = useRef<ISeriesApi<"Candlestick"> | null>(null);
+  const volSeriesRef = useRef<ISeriesApi<"Histogram"> | null>(null);
 
   const selectedMarket = useMemo(
     () => markets.find((m) => m.name === selectedCoin) || markets[0] || null,
@@ -252,7 +280,7 @@ export function PerpsPage() {
 
       if (Array.isArray(tradesRes)) {
         setRecentTrades(
-          tradesRes.slice(0, 20).map((tr) => ({
+          tradesRes.slice(0, 22).map((tr) => ({
             px: Number(tr.px),
             sz: Number(tr.sz),
             side: tr.side === "B" ? "B" : "A",
@@ -271,46 +299,58 @@ export function PerpsPage() {
     return () => window.clearInterval(id);
   }, [fetchBookAndTrades]);
 
-  // 3. Init & update Lightweight-Charts Candlestick chart
+  // 3. Init & update Lightweight-Charts Pro Candlestick + Volume Histogram
   useEffect(() => {
     const el = chartContainerRef.current;
     if (!el) return;
 
-    const isDark = document.documentElement.classList.contains("dark");
     const chart = createChart(el, {
       layout: {
-        background: { type: ColorType.Solid, color: isDark ? "#0F1218" : "#FFFFFF" },
-        textColor: isDark ? "#9CA3AF" : "#525866",
+        background: { type: ColorType.Solid, color: "#0B0E14" },
+        textColor: "#8B95A7",
         fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
         fontSize: 11,
       },
       grid: {
-        vertLines: { color: isDark ? "rgba(255,255,255,0.05)" : "rgba(11,13,18,0.05)" },
-        horzLines: { color: isDark ? "rgba(255,255,255,0.05)" : "rgba(11,13,18,0.05)" },
+        vertLines: { color: "rgba(255,255,255,0.04)" },
+        horzLines: { color: "rgba(255,255,255,0.04)" },
+      },
+      crosshair: {
+        vertLine: { color: "rgba(52,211,153,0.35)", labelBackgroundColor: "#059669" },
+        horzLine: { color: "rgba(52,211,153,0.35)", labelBackgroundColor: "#059669" },
       },
       rightPriceScale: {
-        borderColor: isDark ? "rgba(255,255,255,0.1)" : "#E6E7EC",
+        borderColor: "rgba(255,255,255,0.08)",
       },
       timeScale: {
-        borderColor: isDark ? "rgba(255,255,255,0.1)" : "#E6E7EC",
+        borderColor: "rgba(255,255,255,0.08)",
         timeVisible: true,
         secondsVisible: false,
       },
       width: el.clientWidth,
-      height: 360,
+      height: 440,
     });
 
     const candleSeries = chart.addSeries(CandlestickSeries, {
-      upColor: "#059669",
-      downColor: "#E11D48",
-      borderUpColor: "#059669",
-      borderDownColor: "#E11D48",
-      wickUpColor: "#059669",
-      wickDownColor: "#E11D48",
+      upColor: "#10B981",
+      downColor: "#F43F5E",
+      borderUpColor: "#10B981",
+      borderDownColor: "#F43F5E",
+      wickUpColor: "#10B981",
+      wickDownColor: "#F43F5E",
+    });
+
+    const volumeSeries = chart.addSeries(HistogramSeries, {
+      priceFormat: { type: "volume" },
+      priceScaleId: "",
+    });
+    volumeSeries.priceScale().applyOptions({
+      scaleMargins: { top: 0.82, bottom: 0 },
     });
 
     chartRef.current = chart;
     seriesRef.current = candleSeries;
+    volSeriesRef.current = volumeSeries;
 
     const ro = new ResizeObserver((entries) => {
       const rect = entries[0]?.contentRect;
@@ -325,6 +365,7 @@ export function PerpsPage() {
       chart.remove();
       chartRef.current = null;
       seriesRef.current = null;
+      volSeriesRef.current = null;
     };
   }, []);
 
@@ -339,22 +380,29 @@ export function PerpsPage() {
         "1d": 24 * 60 * 60_000,
       };
       const endTime = Date.now();
-      const startTime = endTime - intervalMsMap[interval] * 160;
+      const startTime = endTime - intervalMsMap[interval] * 180;
       const rows = await hlInfo<any[]>({
         type: "candleSnapshot",
         req: { coin: selectedCoin, interval, startTime, endTime },
       });
       if (!Array.isArray(rows) || !seriesRef.current) return;
-      const formatted = rows
-        .map((c) => ({
-          time: Math.floor(Number(c.t) / 1000) as UTCTimestamp,
-          open: Number(c.o),
-          high: Number(c.h),
-          low: Number(c.l),
-          close: Number(c.c),
-        }))
-        .sort((a, b) => a.time - b.time);
+      const sorted = [...rows].sort((a, b) => Number(a.t) - Number(b.t));
+      const formatted = sorted.map((c) => ({
+        time: Math.floor(Number(c.t) / 1000) as UTCTimestamp,
+        open: Number(c.o),
+        high: Number(c.h),
+        low: Number(c.l),
+        close: Number(c.c),
+      }));
+      const volumes = sorted.map((c) => ({
+        time: Math.floor(Number(c.t) / 1000) as UTCTimestamp,
+        value: Number(c.v || 0),
+        color: Number(c.c) >= Number(c.o) ? "rgba(16,185,129,0.28)" : "rgba(244,63,94,0.28)",
+      }));
       seriesRef.current.setData(formatted);
+      volSeriesRef.current?.setData(volumes);
+      const last = formatted[formatted.length - 1];
+      if (last) setOhlcStats({ o: last.open, h: last.high, l: last.low, c: last.close });
       chartRef.current?.timeScale().fitContent();
     } catch {
       // ignore transient errors
@@ -535,7 +583,6 @@ export function PerpsPage() {
       return;
     }
 
-    // For market orders on Hyperliquid, use IOC with 2% slippage protection
     const execPx =
       orderType === "limit"
         ? formatSigPrice(refPx)
@@ -652,27 +699,43 @@ export function PerpsPage() {
         : estEntryPx * (1 + 0.9 / leverage)
       : 0;
 
-  const maxBookTotal = useMemo(() => {
-    const maxB = bids.length ? bids[bids.length - 1].total : 1;
-    const maxA = asks.length ? asks[0].total : 1;
-    return Math.max(maxB, maxA, 0.0001);
+  const { maxBookTotal, bidPressurePct, spreadUsd, spreadBps } = useMemo(() => {
+    const bidTot = bids.length ? bids[bids.length - 1].total : 0;
+    const askTot = asks.length ? asks[0].total : 0;
+    const bestBid = bids[0]?.px || 0;
+    const bestAsk = asks[asks.length - 1]?.px || 0;
+    const sp = bestAsk > 0 && bestBid > 0 ? Math.max(0, bestAsk - bestBid) : 0;
+    const bps = bestBid > 0 ? (sp / bestBid) * 10000 : 0;
+    return {
+      maxBookTotal: Math.max(bidTot, askTot, 0.0001),
+      bidPressurePct: bidTot + askTot > 0 ? (bidTot / (bidTot + askTot)) * 100 : 50,
+      spreadUsd: sp,
+      spreadBps: bps,
+    };
   }, [bids, asks]);
 
+  const maxLev = selectedMarket?.maxLeverage || 40;
+  const levPresets = useMemo(() => {
+    const base = [2, 5, 10, 20, maxLev].filter((v) => v <= maxLev);
+    return Array.from(new Set(base));
+  }, [maxLev]);
+
   return (
-    <div className="max-w-7xl mx-auto px-3 sm:px-6 py-5 sm:py-7 space-y-5">
-      {/* Top Hero Strip + Featured Market Pills */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            {t("MERIDIAN Perps · Hyperliquid L1 Engine", "MERIDIAN 永续合约 · Hyperliquid 流动性引擎")}
-          </div>
-          <span className="text-[11px] font-mono text-[#6B7280]">
-            {markets.length || 235} {t("live markets", "实时合约市场")} · 0.05% {t("Builder", "路由费")}
+    <div className="max-w-[1380px] mx-auto px-3 sm:px-5 py-4 sm:py-6 space-y-4">
+      {/* Top Quick-Pick Ticker Strip (No clunky scrollbar) */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0B0D12] text-white text-[11px] font-semibold shadow-xs">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+            MERIDIAN PERPS
+          </span>
+          <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono text-[#6B7280]">
+            <Activity className="w-3 h-3 text-emerald-600" />
+            {markets.length || 235} {t("markets", "市场")} · Hyperliquid L1 · 0.05% Builder
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 lg:pb-0">
+        <div className="flex flex-wrap items-center gap-1.5">
           {FEATURED_COINS.map((coin) => {
             const m = markets.find((x) => x.name === coin);
             const active = selectedCoin === coin;
@@ -684,18 +747,25 @@ export function PerpsPage() {
                   setSelectedCoin(coin);
                   setLimitPrice("");
                 }}
-                className={`px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold whitespace-nowrap border transition ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold border transition ${
                   active
-                    ? "bg-[#0B0D12] text-white border-[#0B0D12]"
+                    ? "bg-[#0B0D12] text-white border-[#0B0D12] shadow-xs"
                     : "bg-white text-[#525866] border-[#E2E4EA] hover:border-[#0B0D12]/30 hover:text-[#0B0D12]"
                 }`}
               >
-                {coin}-USD
+                <CoinBadge coin={coin} size="sm" />
+                <span>{coin}</span>
                 {m ? (
                   <span
-                    className={`ml-1.5 ${
-                      m.change24hPct >= 0 ? "text-emerald-500" : "text-rose-500"
-                    }`}
+                    className={
+                      m.change24hPct >= 0
+                        ? active
+                          ? "text-emerald-400"
+                          : "text-emerald-600"
+                        : active
+                        ? "text-rose-400"
+                        : "text-rose-600"
+                    }
                   >
                     {m.change24hPct >= 0 ? "+" : ""}
                     {m.change24hPct.toFixed(1)}%
@@ -707,709 +777,798 @@ export function PerpsPage() {
         </div>
       </div>
 
-      {/* Market Stats Bar */}
-      <div className="rounded-2xl bg-white border border-[#E6E7EC] px-4 py-3 flex flex-wrap items-center justify-between gap-4 shadow-2xs relative">
-        <div className="flex items-center gap-3">
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setMarketPickerOpen((v) => !v)}
-              className="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#FAFAF8] hover:bg-[#F3F4F6] border border-[#E2E4EA] transition"
-            >
-              <span className="font-serif text-xl font-semibold text-[#0B0D12]">
-                {selectedCoin}-USD
-              </span>
-              <span className="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 text-[10px] font-mono font-bold">
-                {selectedMarket?.maxLeverage || 40}×
-              </span>
-              <ChevronDown className="w-4 h-4 text-[#6B7280]" />
-            </button>
-
-            {marketPickerOpen && (
-              <>
-                <div
-                  className="fixed inset-0 z-30"
-                  onClick={() => setMarketPickerOpen(false)}
-                />
-                <div className="absolute left-0 mt-2 w-72 sm:w-80 rounded-2xl bg-white border border-[#E2E4EA] shadow-2xl z-40 p-2.5 space-y-2">
-                  <div className="relative">
-                    <Search className="w-3.5 h-3.5 text-[#6B7280] absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={marketSearch}
-                      onChange={(e) => setMarketSearch(e.target.value)}
-                      placeholder={t("Search 235+ perps (BTC, ETH, HYPE...)", "搜索 235+ 永续合约...")}
-                      className="w-full pl-8 pr-3 py-2 rounded-xl bg-[#FAFAF8] border border-[#E2E4EA] text-xs outline-none focus:border-[#059669]"
-                    />
+      {/* Unified Obsidian Pro Trading Cockpit */}
+      <div className="rounded-3xl bg-[#0B0E14] text-white border border-[#1E2430] shadow-2xl overflow-hidden">
+        {/* Cockpit Header Bar */}
+        <div className="px-4 sm:px-5 py-3.5 border-b border-white/10 bg-gradient-to-r from-[#0E131C] via-[#0B0E14] to-[#0E1418] flex flex-wrap items-center justify-between gap-4 relative">
+          <div className="flex items-center gap-3.5">
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setMarketPickerOpen((v) => !v)}
+                className="inline-flex items-center gap-2.5 px-3 py-2 rounded-2xl bg-white/[0.05] hover:bg-white/[0.09] border border-white/10 transition"
+              >
+                <CoinBadge coin={selectedCoin} size="md" />
+                <div className="text-left">
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-serif text-lg sm:text-xl font-semibold tracking-tight text-white">
+                      {selectedCoin}-USD
+                    </span>
+                    <span className="px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-[10px] font-mono font-bold border border-emerald-500/30">
+                      {maxLev}×
+                    </span>
                   </div>
-                  <div className="max-h-72 overflow-y-auto divide-y divide-[#F3F4F6]">
-                    {filteredMarkets.map((m) => (
+                  <div className="text-[10px] font-mono text-slate-400">
+                    {t("Perpetual · USDC Margin", "永续合约 · USDC 保证金")}
+                  </div>
+                </div>
+                <ChevronDown className="w-4 h-4 text-slate-400 ml-1" />
+              </button>
+
+              {marketPickerOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-30"
+                    onClick={() => setMarketPickerOpen(false)}
+                  />
+                  <div className="absolute left-0 mt-2 w-72 sm:w-80 rounded-2xl bg-[#111622] border border-white/15 shadow-2xl z-40 p-2.5 space-y-2 text-white">
+                    <div className="relative">
+                      <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={marketSearch}
+                        onChange={(e) => setMarketSearch(e.target.value)}
+                        placeholder={t("Search 235+ perps...", "搜索 235+ 永续合约...")}
+                        className="w-full pl-8 pr-3 py-2 rounded-xl bg-white/[0.05] border border-white/10 text-xs text-white placeholder:text-slate-500 outline-none focus:border-emerald-400"
+                      />
+                    </div>
+                    <div className="max-h-72 overflow-y-auto divide-y divide-white/[0.06]">
+                      {filteredMarkets.map((m) => (
+                        <button
+                          key={m.name}
+                          type="button"
+                          onClick={() => {
+                            setSelectedCoin(m.name);
+                            setLimitPrice("");
+                            setMarketPickerOpen(false);
+                          }}
+                          className="w-full px-2.5 py-2 flex items-center justify-between text-left hover:bg-white/[0.06] rounded-lg transition"
+                        >
+                          <div className="flex items-center gap-2">
+                            <CoinBadge coin={m.name} size="sm" />
+                            <div>
+                              <div className="text-xs font-bold text-white">
+                                {m.name}-USD{" "}
+                                <span className="text-[10px] font-mono text-emerald-400 font-semibold">
+                                  {m.maxLeverage}×
+                                </span>
+                              </div>
+                              <div className="text-[10px] font-mono text-slate-400">
+                                Vol {fmtCompactUsd(m.dayNtlVlm)}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="text-right font-mono">
+                            <div className="text-xs font-semibold text-white">
+                              {fmtPrice(m.markPx)}
+                            </div>
+                            <div
+                              className={`text-[10px] font-semibold ${
+                                m.change24hPct >= 0 ? "text-emerald-400" : "text-rose-400"
+                              }`}
+                            >
+                              {m.change24hPct >= 0 ? "+" : ""}
+                              {m.change24hPct.toFixed(2)}%
+                            </div>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            <div>
+              <div className="text-xl sm:text-2xl font-mono font-bold tracking-tight text-white">
+                {selectedMarket ? fmtPrice(selectedMarket.markPx) : "—"}
+              </div>
+              <div
+                className={`text-[11px] font-mono font-semibold ${
+                  (selectedMarket?.change24hPct ?? 0) >= 0 ? "text-emerald-400" : "text-rose-400"
+                }`}
+              >
+                {(selectedMarket?.change24hPct ?? 0) >= 0 ? "+" : ""}
+                {(selectedMarket?.change24hPct ?? 0).toFixed(2)}% (24h)
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-7 text-xs">
+            <div>
+              <div className="text-[10px] uppercase tracking-wider text-slate-400">
+                {t("24h Volume", "24h 成交量")}
+              </div>
+              <div className="font-mono font-semibold text-white mt-0.5">
+                {selectedMarket ? fmtCompactUsd(selectedMarket.dayNtlVlm) : "—"}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] uppercase tracking-wider text-slate-400">
+                {t("Open Interest", "未平仓合约")}
+              </div>
+              <div className="font-mono font-semibold text-white mt-0.5">
+                {selectedMarket ? fmtCompactUsd(selectedMarket.openInterest) : "—"}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] uppercase tracking-wider text-slate-400">
+                {t("1h Funding", "1h 资金费率")}
+              </div>
+              <div
+                className={`font-mono font-semibold mt-0.5 ${
+                  (selectedMarket?.funding ?? 0) >= 0 ? "text-emerald-400" : "text-rose-400"
+                }`}
+              >
+                {selectedMarket ? `${(selectedMarket.funding * 100).toFixed(4)}%` : "—"}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10px] uppercase tracking-wider text-slate-400">
+                {t("Account Equity", "账户净值")}
+              </div>
+              <div className="font-mono font-semibold text-emerald-300 mt-0.5">
+                {isConnected ? `$${accountEquity.toFixed(2)}` : t("Not connected", "未连接")}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Seamless 3-Column Bento Grid */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-white/10">
+          {/* Column 1: Pro Chart (6 cols) */}
+          <div className="lg:col-span-6 p-3.5 sm:p-4 flex flex-col gap-3 bg-[#0B0E14]">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-1 bg-white/[0.04] p-0.5 rounded-xl border border-white/[0.06]">
+                {INTERVALS.map((iv) => (
+                  <button
+                    key={iv}
+                    type="button"
+                    onClick={() => setIntervalState(iv)}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold transition ${
+                      interval === iv
+                        ? "bg-emerald-500 text-[#0B0E14]"
+                        : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    {iv}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-3 text-[10px] font-mono text-slate-400">
+                {ohlcStats && (
+                  <div className="hidden sm:flex items-center gap-2">
+                    <span>O <b className="text-slate-200">{ohlcStats.o.toLocaleString()}</b></span>
+                    <span>H <b className="text-emerald-400">{ohlcStats.h.toLocaleString()}</b></span>
+                    <span>L <b className="text-rose-400">{ohlcStats.l.toLocaleString()}</b></span>
+                    <span>C <b className="text-white">{ohlcStats.c.toLocaleString()}</b></span>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    fetchMarkets();
+                    fetchCandles();
+                    fetchBookAndTrades();
+                  }}
+                  className="inline-flex items-center gap-1 text-emerald-400 hover:text-emerald-300"
+                >
+                  <RefreshCw className={`w-3 h-3 ${loadingMarkets ? "animate-spin" : ""}`} />
+                  LIVE
+                </button>
+              </div>
+            </div>
+
+            <div ref={chartContainerRef} className="w-full h-[440px] rounded-xl overflow-hidden" />
+          </div>
+
+          {/* Column 2: Pro Order Book & Trades (3 cols) */}
+          <div className="lg:col-span-3 p-3.5 sm:p-4 flex flex-col justify-between bg-[#0D1118]">
+            <div>
+              <div className="flex items-center justify-between gap-2 pb-2.5 mb-2 border-b border-white/10">
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setBookTab("book")}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+                      bookTab === "book"
+                        ? "bg-white/12 text-white"
+                        : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    {t("Order Book", "订单簿")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBookTab("trades")}
+                    className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+                      bookTab === "trades"
+                        ? "bg-white/12 text-white"
+                        : "text-slate-400 hover:text-white"
+                    }`}
+                  >
+                    {t("Trades", "最新成交")}
+                  </button>
+                </div>
+                {bookTab === "book" && (
+                  <span className="text-[10px] font-mono text-slate-400">
+                    {spreadBps.toFixed(1)} bps
+                  </span>
+                )}
+              </div>
+
+              {bookTab === "book" ? (
+                <div className="text-[11px] font-mono space-y-1">
+                  <div className="grid grid-cols-3 text-[10px] text-slate-500 pb-1">
+                    <span>{t("Price", "价格")}</span>
+                    <span className="text-right">{t("Size", "数量")}</span>
+                    <span className="text-right">{t("Total", "累计")}</span>
+                  </div>
+
+                  {/* Asks */}
+                  <div className="space-y-[2px]">
+                    {asks.slice(-9).map((lvl, i) => (
                       <button
-                        key={m.name}
+                        key={`a-${i}`}
                         type="button"
                         onClick={() => {
-                          setSelectedCoin(m.name);
-                          setLimitPrice("");
-                          setMarketPickerOpen(false);
+                          setOrderType("limit");
+                          setLimitPrice(String(lvl.px));
                         }}
-                        className="w-full px-2.5 py-2 flex items-center justify-between text-left hover:bg-[#FAFAF8] rounded-lg transition"
+                        className="relative w-full grid grid-cols-3 py-[3px] px-1.5 rounded hover:bg-rose-500/15 transition text-left overflow-hidden"
                       >
-                        <div>
-                          <div className="text-xs font-bold text-[#0B0D12]">
-                            {m.name}-USD{" "}
-                            <span className="text-[10px] font-mono text-emerald-700 font-semibold">
-                              {m.maxLeverage}×
-                            </span>
-                          </div>
-                          <div className="text-[10px] font-mono text-[#6B7280]">
-                            Vol {fmtCompactUsd(m.dayNtlVlm)}
-                          </div>
-                        </div>
-                        <div className="text-right font-mono">
-                          <div className="text-xs font-semibold text-[#0B0D12]">
-                            {fmtPrice(m.markPx)}
-                          </div>
-                          <div
-                            className={`text-[10px] font-semibold ${
-                              m.change24hPct >= 0 ? "text-emerald-600" : "text-rose-600"
-                            }`}
-                          >
-                            {m.change24hPct >= 0 ? "+" : ""}
-                            {m.change24hPct.toFixed(2)}%
-                          </div>
-                        </div>
+                        <div
+                          aria-hidden
+                          className="absolute right-0 top-0 bottom-0 bg-rose-500/15"
+                          style={{ width: `${Math.min(100, (lvl.total / maxBookTotal) * 100)}%` }}
+                        />
+                        <span className="relative text-rose-400 font-semibold">{lvl.px.toLocaleString()}</span>
+                        <span className="relative text-right text-slate-200">{lvl.sz.toFixed(3)}</span>
+                        <span className="relative text-right text-slate-500">{lvl.total.toFixed(2)}</span>
+                      </button>
+                    ))}
+                  </div>
+
+                  {/* Live Spread Banner */}
+                  <div className="my-2 py-2 px-2.5 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-between">
+                    <span className="font-bold text-sm text-white">
+                      {selectedMarket ? fmtPrice(selectedMarket.markPx) : "—"}
+                    </span>
+                    <span className="text-[10px] text-slate-400">
+                      Spread ${spreadUsd.toFixed(1)}
+                    </span>
+                  </div>
+
+                  {/* Bids */}
+                  <div className="space-y-[2px]">
+                    {bids.slice(0, 9).map((lvl, i) => (
+                      <button
+                        key={`b-${i}`}
+                        type="button"
+                        onClick={() => {
+                          setOrderType("limit");
+                          setLimitPrice(String(lvl.px));
+                        }}
+                        className="relative w-full grid grid-cols-3 py-[3px] px-1.5 rounded hover:bg-emerald-500/15 transition text-left overflow-hidden"
+                      >
+                        <div
+                          aria-hidden
+                          className="absolute right-0 top-0 bottom-0 bg-emerald-500/15"
+                          style={{ width: `${Math.min(100, (lvl.total / maxBookTotal) * 100)}%` }}
+                        />
+                        <span className="relative text-emerald-400 font-semibold">{lvl.px.toLocaleString()}</span>
+                        <span className="relative text-right text-slate-200">{lvl.sz.toFixed(3)}</span>
+                        <span className="relative text-right text-slate-500">{lvl.total.toFixed(2)}</span>
                       </button>
                     ))}
                   </div>
                 </div>
-              </>
+              ) : (
+                <div className="overflow-y-auto max-h-[405px] text-[11px] font-mono space-y-1">
+                  <div className="grid grid-cols-3 text-[10px] text-slate-500 pb-1">
+                    <span>{t("Price", "价格")}</span>
+                    <span className="text-right">{t("Size", "数量")}</span>
+                    <span className="text-right">{t("Time", "时间")}</span>
+                  </div>
+                  {recentTrades.map((tr, idx) => (
+                    <div key={idx} className="grid grid-cols-3 py-0.5">
+                      <span className={tr.side === "B" ? "text-emerald-400 font-semibold" : "text-rose-400 font-semibold"}>
+                        {tr.px.toLocaleString()}
+                      </span>
+                      <span className="text-right text-slate-200">{tr.sz.toFixed(4)}</span>
+                      <span className="text-right text-slate-500">
+                        {new Date(tr.time).toLocaleTimeString([], { hour12: false })}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Buy / Sell Book Pressure Bar */}
+            {bookTab === "book" && (
+              <div className="pt-3 mt-2 border-t border-white/10 space-y-1">
+                <div className="flex justify-between text-[10px] font-mono">
+                  <span className="text-emerald-400 font-semibold">B {bidPressurePct.toFixed(0)}%</span>
+                  <span className="text-rose-400 font-semibold">{(100 - bidPressurePct).toFixed(0)}% S</span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-rose-500/40 overflow-hidden flex">
+                  <div
+                    className="h-full bg-emerald-400 transition-all duration-500"
+                    style={{ width: `${bidPressurePct}%` }}
+                  />
+                </div>
+              </div>
             )}
           </div>
 
-          <div>
-            <div className="text-lg sm:text-xl font-mono font-bold text-[#0B0D12]">
-              {selectedMarket ? fmtPrice(selectedMarket.markPx) : "—"}
-            </div>
-            <div
-              className={`text-[11px] font-mono font-semibold ${
-                (selectedMarket?.change24hPct ?? 0) >= 0 ? "text-emerald-600" : "text-rose-600"
-              }`}
-            >
-              {(selectedMarket?.change24hPct ?? 0) >= 0 ? "+" : ""}
-              {(selectedMarket?.change24hPct ?? 0).toFixed(2)}% (24h)
-            </div>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-6 text-xs">
-          <div>
-            <div className="text-[10px] uppercase tracking-wider text-[#6B7280]">
-              {t("24h Volume", "24h 成交量")}
-            </div>
-            <div className="font-mono font-semibold text-[#0B0D12]">
-              {selectedMarket ? fmtCompactUsd(selectedMarket.dayNtlVlm) : "—"}
-            </div>
-          </div>
-          <div>
-            <div className="text-[10px] uppercase tracking-wider text-[#6B7280]">
-              {t("Open Interest", "未平仓合约")}
-            </div>
-            <div className="font-mono font-semibold text-[#0B0D12]">
-              {selectedMarket ? fmtCompactUsd(selectedMarket.openInterest) : "—"}
-            </div>
-          </div>
-          <div>
-            <div className="text-[10px] uppercase tracking-wider text-[#6B7280]">
-              {t("1h Funding", "1h 资金费率")}
-            </div>
-            <div
-              className={`font-mono font-semibold ${
-                (selectedMarket?.funding ?? 0) >= 0 ? "text-emerald-600" : "text-rose-600"
-              }`}
-            >
-              {selectedMarket ? `${(selectedMarket.funding * 100).toFixed(4)}%` : "—"}
-            </div>
-          </div>
-          <div>
-            <div className="text-[10px] uppercase tracking-wider text-[#6B7280]">
-              {t("Perps Equity", "合约账户净值")}
-            </div>
-            <div className="font-mono font-semibold text-[#0B0D12]">
-              {isConnected ? `$${accountEquity.toFixed(2)}` : t("Not connected", "未连接")}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Main 3-Column Trading Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        {/* Candlestick Chart */}
-        <div className="lg:col-span-6 rounded-2xl bg-white border border-[#E6E7EC] p-3.5 flex flex-col gap-3 shadow-2xs">
-          <div className="flex items-center justify-between gap-2 flex-wrap">
-            <div className="flex items-center gap-1">
-              {INTERVALS.map((iv) => (
+          {/* Column 3: Pro Non-Custodial Order Ticket (3 cols) */}
+          <div className="lg:col-span-3 p-4 flex flex-col justify-between gap-4 bg-[#0F131C]">
+            <div className="space-y-3.5">
+              {/* Long / Short Toggle */}
+              <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-white/[0.04] border border-white/10">
                 <button
-                  key={iv}
                   type="button"
-                  onClick={() => setIntervalState(iv)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold transition ${
-                    interval === iv
-                      ? "bg-[#0B0D12] text-white"
-                      : "text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#0B0D12]"
+                  onClick={() => setSide("long")}
+                  className={`py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition ${
+                    side === "long"
+                      ? "bg-emerald-500 text-[#0B0E14] shadow-md shadow-emerald-500/20"
+                      : "text-slate-400 hover:text-white"
                   }`}
                 >
-                  {iv}
+                  <TrendingUp className="w-3.5 h-3.5" />
+                  {t("Long", "做多")}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSide("short")}
+                  className={`py-2.5 rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition ${
+                    side === "short"
+                      ? "bg-rose-500 text-white shadow-md shadow-rose-500/20"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  <TrendingDown className="w-3.5 h-3.5" />
+                  {t("Short", "做空")}
+                </button>
+              </div>
+
+              {/* Order Type + Cross/Isolated */}
+              <div className="flex items-center justify-between text-xs">
+                <div className="flex items-center gap-1 bg-white/[0.04] p-0.5 rounded-xl border border-white/[0.06]">
+                  {(["market", "limit"] as const).map((ot) => (
+                    <button
+                      key={ot}
+                      type="button"
+                      onClick={() => setOrderType(ot)}
+                      className={`px-3 py-1 rounded-lg text-[11px] font-semibold transition ${
+                        orderType === ot
+                          ? "bg-white/15 text-white"
+                          : "text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      {ot === "market" ? t("Market", "市价") : t("Limit", "限价")}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsCross((v) => !v)}
+                  className="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[11px] font-mono font-semibold text-slate-200 transition"
+                >
+                  {isCross ? "Cross" : "Isolated"}
+                </button>
+              </div>
+
+              {/* Limit Price */}
+              {orderType === "limit" && (
+                <div className="space-y-1">
+                  <label className="text-[11px] font-semibold text-slate-400">
+                    {t("Limit Price (USD)", "限价 (USD)")}
+                  </label>
+                  <input
+                    type="number"
+                    value={limitPrice}
+                    onChange={(e) => setLimitPrice(e.target.value)}
+                    placeholder={selectedMarket ? String(selectedMarket.markPx) : "0.00"}
+                    className="w-full px-3 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-xs font-mono font-semibold text-white outline-none focus:border-emerald-400"
+                  />
+                </div>
+              )}
+
+              {/* Order Size USD */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-semibold text-slate-400">
+                    {t("Order Size (USD)", "仓位价值 (USD)")}
+                  </span>
+                  <span className="font-mono text-slate-300">
+                    ≈ {estQty.toFixed(Math.min(4, selectedMarket?.szDecimals ?? 4))} {selectedCoin}
+                  </span>
+                </div>
+                <div className="relative">
+                  <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-mono text-sm">
+                    $
+                  </span>
+                  <input
+                    type="number"
+                    value={sizeUsd}
+                    onChange={(e) => setSizeUsd(e.target.value)}
+                    min="10"
+                    className="w-full pl-7 pr-3 py-2.5 rounded-xl bg-white/[0.05] border border-white/10 text-sm font-mono font-bold text-white outline-none focus:border-emerald-400"
+                  />
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {[25, 50, 75, 100].map((pct) => (
+                    <button
+                      key={pct}
+                      type="button"
+                      onClick={() => {
+                        const base = accountEquity > 0 ? accountEquity * leverage : 1000;
+                        setSizeUsd(Math.max(10, Math.floor((base * pct) / 100)).toString());
+                      }}
+                      className="py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.1] border border-white/10 text-[10px] font-mono font-semibold text-slate-300 transition"
+                    >
+                      {pct}%
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Leverage + Quick Presets */}
+              <div className="space-y-2">
+                <div className="flex items-center justify-between text-[11px]">
+                  <span className="font-semibold text-slate-400">{t("Leverage", "杠杆倍数")}</span>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-mono font-bold">
+                      {leverage}×
+                    </span>
+                    {isConnected && (
+                      <button
+                        type="button"
+                        onClick={handleUpdateLeverage}
+                        disabled={submitting}
+                        className="text-[10px] font-semibold text-emerald-400 hover:underline"
+                      >
+                        {t("Set", "应用")}
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  min={1}
+                  max={maxLev}
+                  value={leverage}
+                  onChange={(e) => setLeverage(Number(e.target.value))}
+                  className="w-full accent-emerald-400"
+                />
+                <div className="flex items-center gap-1">
+                  {levPresets.map((lv) => (
+                    <button
+                      key={lv}
+                      type="button"
+                      onClick={() => setLeverage(lv)}
+                      className={`flex-1 py-1 rounded-lg text-[10px] font-mono font-semibold border transition ${
+                        leverage === lv
+                          ? "bg-emerald-500/20 border-emerald-400/50 text-emerald-300"
+                          : "bg-white/[0.03] border-white/10 text-slate-400 hover:text-white"
+                      }`}
+                    >
+                      {lv}×
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <label className="flex items-center gap-2 text-[11px] text-slate-400 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={reduceOnly}
+                  onChange={(e) => setReduceOnly(e.target.checked)}
+                  className="rounded border-white/20 bg-white/5 accent-emerald-400"
+                />
+                {t("Reduce-Only", "只减仓")}
+              </label>
+
+              {/* Telemetry Summary */}
+              <div className="rounded-2xl bg-white/[0.03] border border-white/[0.08] p-3 space-y-1.5 text-[11px] font-mono">
+                <div className="flex justify-between">
+                  <span className="text-slate-400">{t("Margin Required", "所需保证金")}</span>
+                  <span className="font-semibold text-white">${estMargin.toFixed(2)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">{t("Est. Liq Price", "预估强平价")}</span>
+                  <span className="font-semibold text-amber-400">
+                    {estLiqPx > 0 ? fmtPrice(estLiqPx) : "—"}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-400">{t("MERIDIAN Builder", "MERIDIAN 路由费")}</span>
+                  <span className="font-semibold text-emerald-400">0.05%</span>
+                </div>
+              </div>
+            </div>
+
+            {/* Submit & Funding */}
+            <div className="space-y-2.5">
+              {isConnected && approvedBuilderFee < BUILDER_FEE_TENTHS_BP && (
+                <button
+                  type="button"
+                  onClick={handleApproveBuilder}
+                  disabled={submitting}
+                  className="w-full py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-emerald-300 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  {t("Approve MERIDIAN Builder (0.05%)", "授权 MERIDIAN Builder (0.05%)")}
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={isConnected ? handlePlaceOrder : () => setShowConnectModal(true)}
+                disabled={submitting}
+                className={`w-full py-3 rounded-2xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-lg ${
+                  !isConnected
+                    ? "bg-white text-[#0B0E14] hover:bg-slate-100"
+                    : side === "long"
+                    ? "bg-emerald-500 hover:bg-emerald-400 text-[#0B0E14] shadow-emerald-500/20"
+                    : "bg-rose-500 hover:bg-rose-400 text-white shadow-rose-500/20"
+                }`}
+              >
+                {!isConnected ? (
+                  <>
+                    <Wallet className="w-3.5 h-3.5" />
+                    {t("Connect Wallet to Trade", "连接钱包开始交易")}
+                  </>
+                ) : submitting ? (
+                  t("Signing EIP-712...", "正在签名...")
+                ) : (
+                  <>
+                    <Zap className="w-3.5 h-3.5" />
+                    {side === "long" ? t("Long", "做多") : t("Short", "做空")} {selectedCoin} · {leverage}×
+                  </>
+                )}
+              </button>
+
+              {statusMsg && (
+                <div
+                  className={`p-2.5 rounded-xl text-[11px] border flex items-start justify-between gap-2 ${
+                    statusMsg.kind === "ok"
+                      ? "bg-emerald-500/15 border-emerald-400/30 text-emerald-200"
+                      : "bg-rose-500/15 border-rose-400/30 text-rose-200"
+                  }`}
+                >
+                  <span className="break-words">{statusMsg.text}</span>
+                  <button type="button" onClick={() => setStatusMsg(null)}>
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              )}
+
+              <div className="pt-1 flex items-center justify-between text-[11px] text-slate-400">
+                <Link to="/bridge" className="hover:text-white font-semibold inline-flex items-center gap-1">
+                  {t("Bridge USDC", "跨链 USDC")}
+                  <ArrowUpRight className="w-3 h-3" />
+                </Link>
+                <a
+                  href="https://app.hyperliquid.xyz/trade"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-emerald-400 font-semibold inline-flex items-center gap-1"
+                >
+                  {t("Deposit Margin", "充值保证金")}
+                  <ArrowUpRight className="w-3 h-3" />
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Integrated Bottom Portfolio Dock */}
+        <div className="border-t border-white/10 bg-[#0B0E14] px-4 sm:px-5 py-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              {(
+                [
+                  ["positions", `${t("Positions", "当前持仓")} (${positions.length})`],
+                  ["orders", `${t("Open Orders", "当前挂单")} (${openOrders.length})`],
+                  ["fills", `${t("Trade History", "成交记录")} (${userFills.length})`],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setPortfolioTab(key)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+                    portfolioTab === key
+                      ? "bg-white/12 text-white"
+                      : "text-slate-400 hover:text-white hover:bg-white/[0.04]"
+                  }`}
+                >
+                  {label}
                 </button>
               ))}
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                fetchMarkets();
-                fetchCandles();
-                fetchBookAndTrades();
-              }}
-              className="inline-flex items-center gap-1 text-[11px] text-[#6B7280] hover:text-[#0B0D12]"
-            >
-              <RefreshCw className={`w-3 h-3 ${loadingMarkets ? "animate-spin" : ""}`} />
-              {t("Live", "实时")}
-            </button>
-          </div>
-          <div ref={chartContainerRef} className="w-full h-[360px] rounded-xl overflow-hidden" />
-        </div>
 
-        {/* L2 Orderbook & Recent Trades */}
-        <div className="lg:col-span-3 rounded-2xl bg-white border border-[#E6E7EC] p-3.5 flex flex-col shadow-2xs">
-          <div className="flex items-center gap-1 mb-2.5 border-b border-[#F3F4F6] pb-2">
-            <button
-              type="button"
-              onClick={() => setBookTab("book")}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
-                bookTab === "book" ? "bg-[#0B0D12] text-white" : "text-[#6B7280] hover:text-[#0B0D12]"
-              }`}
-            >
-              {t("Order Book", "订单簿")}
-            </button>
-            <button
-              type="button"
-              onClick={() => setBookTab("trades")}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
-                bookTab === "trades" ? "bg-[#0B0D12] text-white" : "text-[#6B7280] hover:text-[#0B0D12]"
-              }`}
-            >
-              {t("Trades", "最新成交")}
-            </button>
+            <div className="flex items-center gap-4 text-[11px] font-mono text-slate-400">
+              <span>
+                {t("Withdrawable", "可提取")}: <b className="text-white">${withdrawable.toFixed(2)}</b>
+              </span>
+              <Link
+                to="/flywheel"
+                className="hidden sm:inline-flex items-center gap-1 text-emerald-400 hover:underline"
+              >
+                <Flame className="w-3 h-3" />
+                {t("Flywheel", "飞轮机制")}
+              </Link>
+            </div>
           </div>
 
-          {bookTab === "book" ? (
-            <div className="flex-1 flex flex-col justify-between text-[11px] font-mono">
-              <div className="grid grid-cols-3 text-[10px] text-[#6B7280] pb-1">
-                <span>{t("Price", "价格")}</span>
-                <span className="text-right">{t("Size", "数量")}</span>
-                <span className="text-right">{t("Total", "累计")}</span>
+          {!isConnected ? (
+            <div className="py-6 text-center text-xs text-slate-400">
+              {t(
+                "Connect your wallet to view live Hyperliquid positions, open orders, and real-time PnL.",
+                "连接钱包即可查看实时 Hyperliquid 持仓、挂单与盈亏。"
+              )}
+            </div>
+          ) : portfolioTab === "positions" ? (
+            positions.length === 0 ? (
+              <div className="py-6 text-center text-xs text-slate-400">
+                {t("No open Perps positions yet.", "暂无持仓。")}
               </div>
-
-              {/* Asks */}
-              <div className="space-y-0.5">
-                {asks.slice(-8).map((lvl, i) => (
-                  <button
-                    key={`a-${i}`}
-                    type="button"
-                    onClick={() => {
-                      setOrderType("limit");
-                      setLimitPrice(String(lvl.px));
-                    }}
-                    className="relative w-full grid grid-cols-3 py-0.5 px-1 rounded hover:bg-rose-50/70 transition text-left overflow-hidden"
-                  >
-                    <div
-                      aria-hidden
-                      className="absolute right-0 top-0 bottom-0 bg-rose-500/10"
-                      style={{ width: `${Math.min(100, (lvl.total / maxBookTotal) * 100)}%` }}
-                    />
-                    <span className="relative text-rose-600 font-semibold">{lvl.px.toLocaleString()}</span>
-                    <span className="relative text-right text-[#0B0D12]">{lvl.sz.toFixed(3)}</span>
-                    <span className="relative text-right text-[#6B7280]">{lvl.total.toFixed(2)}</span>
-                  </button>
-                ))}
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs font-mono">
+                  <thead>
+                    <tr className="text-left text-[10px] uppercase text-slate-500 border-b border-white/10">
+                      <th className="py-2 pr-3">Market</th>
+                      <th className="py-2 pr-3">Size</th>
+                      <th className="py-2 pr-3">Entry</th>
+                      <th className="py-2 pr-3">Liq. Price</th>
+                      <th className="py-2 pr-3">uPnL (ROE)</th>
+                      <th className="py-2 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.06]">
+                    {positions.map((p) => (
+                      <tr key={p.coin}>
+                        <td className="py-2.5 pr-3 font-bold text-white">
+                          {p.coin}-USD{" "}
+                          <span
+                            className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${
+                              p.szi > 0
+                                ? "bg-emerald-500/20 text-emerald-300"
+                                : "bg-rose-500/20 text-rose-300"
+                            }`}
+                          >
+                            {p.szi > 0 ? "LONG" : "SHORT"} {p.leverage}×
+                          </span>
+                        </td>
+                        <td className="py-2.5 pr-3 text-slate-200">
+                          {Math.abs(p.szi)} ({fmtCompactUsd(p.positionValue)})
+                        </td>
+                        <td className="py-2.5 pr-3 text-slate-200">{fmtPrice(p.entryPx)}</td>
+                        <td className="py-2.5 pr-3 text-amber-400">
+                          {p.liquidationPx ? fmtPrice(p.liquidationPx) : "—"}
+                        </td>
+                        <td
+                          className={`py-2.5 pr-3 font-bold ${
+                            p.unrealizedPnl >= 0 ? "text-emerald-400" : "text-rose-400"
+                          }`}
+                        >
+                          {p.unrealizedPnl >= 0 ? "+" : ""}
+                          ${p.unrealizedPnl.toFixed(2)} ({p.returnOnEquity >= 0 ? "+" : ""}
+                          {p.returnOnEquity.toFixed(1)}%)
+                        </td>
+                        <td className="py-2.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => handleClosePosition(p)}
+                            disabled={submitting}
+                            className="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 text-[11px] font-semibold"
+                          >
+                            {t("Close", "市价平仓")}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-
-              {/* Mid Spread */}
-              <div className="my-1.5 py-1.5 px-2 rounded-lg bg-[#FAFAF8] border border-[#E6E7EC] flex items-center justify-between">
-                <span className="font-bold text-xs text-[#0B0D12]">
-                  {selectedMarket ? fmtPrice(selectedMarket.markPx) : "—"}
-                </span>
-                <span className="text-[10px] text-[#6B7280]">MARK</span>
+            )
+          ) : portfolioTab === "orders" ? (
+            openOrders.length === 0 ? (
+              <div className="py-6 text-center text-xs text-slate-400">
+                {t("No open limit orders.", "暂无挂单。")}
               </div>
-
-              {/* Bids */}
-              <div className="space-y-0.5">
-                {bids.slice(0, 8).map((lvl, i) => (
-                  <button
-                    key={`b-${i}`}
-                    type="button"
-                    onClick={() => {
-                      setOrderType("limit");
-                      setLimitPrice(String(lvl.px));
-                    }}
-                    className="relative w-full grid grid-cols-3 py-0.5 px-1 rounded hover:bg-emerald-50/70 transition text-left overflow-hidden"
-                  >
-                    <div
-                      aria-hidden
-                      className="absolute right-0 top-0 bottom-0 bg-emerald-500/10"
-                      style={{ width: `${Math.min(100, (lvl.total / maxBookTotal) * 100)}%` }}
-                    />
-                    <span className="relative text-emerald-600 font-semibold">{lvl.px.toLocaleString()}</span>
-                    <span className="relative text-right text-[#0B0D12]">{lvl.sz.toFixed(3)}</span>
-                    <span className="relative text-right text-[#6B7280]">{lvl.total.toFixed(2)}</span>
-                  </button>
-                ))}
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs font-mono">
+                  <thead>
+                    <tr className="text-left text-[10px] uppercase text-slate-500 border-b border-white/10">
+                      <th className="py-2 pr-3">Market</th>
+                      <th className="py-2 pr-3">Side</th>
+                      <th className="py-2 pr-3">Limit Price</th>
+                      <th className="py-2 pr-3">Size</th>
+                      <th className="py-2 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-white/[0.06]">
+                    {openOrders.map((o) => (
+                      <tr key={o.oid}>
+                        <td className="py-2.5 pr-3 font-bold text-white">{o.coin}-USD</td>
+                        <td className={`py-2.5 pr-3 font-bold ${o.side === "B" ? "text-emerald-400" : "text-rose-400"}`}>
+                          {o.side === "B" ? "BUY" : "SELL"}
+                        </td>
+                        <td className="py-2.5 pr-3 text-slate-200">${Number(o.limitPx).toLocaleString()}</td>
+                        <td className="py-2.5 pr-3 text-slate-200">{o.sz}</td>
+                        <td className="py-2.5 text-right">
+                          <button
+                            type="button"
+                            onClick={() => handleCancelOrder(o)}
+                            disabled={submitting}
+                            className="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-[11px] font-semibold"
+                          >
+                            {t("Cancel", "撤单")}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
+            )
+          ) : userFills.length === 0 ? (
+            <div className="py-6 text-center text-xs text-slate-400">
+              {t("No recent trade fills.", "暂无历史成交记录。")}
             </div>
           ) : (
-            <div className="flex-1 overflow-y-auto max-h-[360px] text-[11px] font-mono space-y-1">
-              <div className="grid grid-cols-3 text-[10px] text-[#6B7280] pb-1">
-                <span>{t("Price", "价格")}</span>
-                <span className="text-right">{t("Size", "数量")}</span>
-                <span className="text-right">{t("Time", "时间")}</span>
-              </div>
-              {recentTrades.map((tr, idx) => (
-                <div key={idx} className="grid grid-cols-3 py-0.5">
-                  <span className={tr.side === "B" ? "text-emerald-600 font-semibold" : "text-rose-600 font-semibold"}>
-                    {tr.px.toLocaleString()}
-                  </span>
-                  <span className="text-right text-[#0B0D12]">{tr.sz.toFixed(4)}</span>
-                  <span className="text-right text-[#6B7280]">
-                    {new Date(tr.time).toLocaleTimeString([], { hour12: false })}
-                  </span>
-                </div>
-              ))}
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs font-mono">
+                <thead>
+                  <tr className="text-left text-[10px] uppercase text-slate-500 border-b border-white/10">
+                    <th className="py-2 pr-3">Market</th>
+                    <th className="py-2 pr-3">Side</th>
+                    <th className="py-2 pr-3">Price</th>
+                    <th className="py-2 pr-3">Size</th>
+                    <th className="py-2 pr-3">Closed PnL</th>
+                    <th className="py-2 text-right">Time</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/[0.06]">
+                  {userFills.map((f, idx) => (
+                    <tr key={idx}>
+                      <td className="py-2 pr-3 font-bold text-white">{f.coin}-USD</td>
+                      <td className={`py-2 pr-3 font-bold ${f.side === "B" ? "text-emerald-400" : "text-rose-400"}`}>
+                        {f.side === "B" ? "BUY" : "SELL"}
+                      </td>
+                      <td className="py-2 pr-3 text-slate-200">${Number(f.px).toLocaleString()}</td>
+                      <td className="py-2 pr-3 text-slate-200">{f.sz}</td>
+                      <td className={`py-2 pr-3 ${Number(f.closedPnl) >= 0 ? "text-emerald-400" : "text-rose-400"}`}>
+                        ${Number(f.closedPnl).toFixed(2)}
+                      </td>
+                      <td className="py-2 text-right text-slate-500">
+                        {new Date(f.time).toLocaleTimeString([], { hour12: false })}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
-
-        {/* Non-Custodial Order Ticket */}
-        <div className="lg:col-span-3 rounded-2xl bg-white border border-[#E6E7EC] p-4 flex flex-col justify-between gap-3.5 shadow-2xs">
-          <div className="space-y-3">
-            {/* Long / Short */}
-            <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#FAFAF8] border border-[#E6E7EC]">
-              <button
-                type="button"
-                onClick={() => setSide("long")}
-                className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition ${
-                  side === "long"
-                    ? "bg-emerald-600 text-white shadow-xs"
-                    : "text-[#525866] hover:text-[#0B0D12]"
-                }`}
-              >
-                <TrendingUp className="w-3.5 h-3.5" />
-                {t("Long", "做多")}
-              </button>
-              <button
-                type="button"
-                onClick={() => setSide("short")}
-                className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1 transition ${
-                  side === "short"
-                    ? "bg-rose-600 text-white shadow-xs"
-                    : "text-[#525866] hover:text-[#0B0D12]"
-                }`}
-              >
-                <TrendingDown className="w-3.5 h-3.5" />
-                {t("Short", "做空")}
-              </button>
-            </div>
-
-            {/* Market / Limit + Margin Mode */}
-            <div className="flex items-center justify-between text-xs">
-              <div className="flex items-center gap-1">
-                {(["market", "limit"] as const).map((ot) => (
-                  <button
-                    key={ot}
-                    type="button"
-                    onClick={() => setOrderType(ot)}
-                    className={`px-2.5 py-1 rounded-lg font-semibold transition ${
-                      orderType === ot
-                        ? "bg-[#0B0D12] text-white"
-                        : "text-[#6B7280] hover:text-[#0B0D12]"
-                    }`}
-                  >
-                    {ot === "market" ? t("Market", "市价") : t("Limit", "限价")}
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsCross((v) => !v)}
-                className="px-2 py-1 rounded-lg bg-[#FAFAF8] border border-[#E2E4EA] text-[11px] font-mono font-semibold text-[#0B0D12]"
-              >
-                {isCross ? "Cross" : "Isolated"}
-              </button>
-            </div>
-
-            {/* Limit Price */}
-            {orderType === "limit" && (
-              <div className="space-y-1">
-                <label className="text-[11px] font-semibold text-[#525866]">
-                  {t("Limit Price (USD)", "限价 (USD)")}
-                </label>
-                <input
-                  type="number"
-                  value={limitPrice}
-                  onChange={(e) => setLimitPrice(e.target.value)}
-                  placeholder={selectedMarket ? String(selectedMarket.markPx) : "0.00"}
-                  className="w-full px-3 py-2 rounded-xl bg-[#FAFAF8] border border-[#E2E4EA] text-xs font-mono font-semibold outline-none focus:border-[#059669]"
-                />
-              </div>
-            )}
-
-            {/* Order Size USD */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="font-semibold text-[#525866]">
-                  {t("Size (USD Notional)", "仓位价值 (USD)")}
-                </span>
-                <span className="font-mono text-[#6B7280]">
-                  ≈ {estQty.toFixed(Math.min(4, selectedMarket?.szDecimals ?? 4))} {selectedCoin}
-                </span>
-              </div>
-              <input
-                type="number"
-                value={sizeUsd}
-                onChange={(e) => setSizeUsd(e.target.value)}
-                min="10"
-                className="w-full px-3 py-2 rounded-xl bg-[#FAFAF8] border border-[#E2E4EA] text-sm font-mono font-bold outline-none focus:border-[#059669]"
-              />
-              <div className="grid grid-cols-4 gap-1.5">
-                {[25, 50, 75, 100].map((pct) => (
-                  <button
-                    key={pct}
-                    type="button"
-                    onClick={() => {
-                      const base = accountEquity > 0 ? accountEquity * leverage : 1000;
-                      setSizeUsd(Math.max(10, Math.floor((base * pct) / 100)).toString());
-                    }}
-                    className="py-1 rounded-lg bg-[#FAFAF8] hover:bg-[#F3F4F6] border border-[#E2E4EA] text-[10px] font-mono font-semibold text-[#525866]"
-                  >
-                    {pct}%
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Leverage Slider */}
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-[11px]">
-                <span className="font-semibold text-[#525866]">{t("Leverage", "杠杆倍数")}</span>
-                <div className="flex items-center gap-2">
-                  <span className="font-mono font-bold text-[#0B0D12]">{leverage}×</span>
-                  {isConnected && (
-                    <button
-                      type="button"
-                      onClick={handleUpdateLeverage}
-                      disabled={submitting}
-                      className="text-[10px] font-semibold text-emerald-700 hover:underline"
-                    >
-                      {t("Apply", "应用")}
-                    </button>
-                  )}
-                </div>
-              </div>
-              <input
-                type="range"
-                min={1}
-                max={selectedMarket?.maxLeverage || 40}
-                value={leverage}
-                onChange={(e) => setLeverage(Number(e.target.value))}
-                className="w-full accent-[#059669]"
-              />
-            </div>
-
-            <label className="flex items-center gap-2 text-[11px] text-[#525866] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={reduceOnly}
-                onChange={(e) => setReduceOnly(e.target.checked)}
-                className="rounded border-[#D1D5DB] accent-[#059669]"
-              />
-              {t("Reduce-Only", "只减仓")}
-            </label>
-
-            {/* Summary */}
-            <div className="rounded-xl bg-[#FAFAF8] border border-[#E6E7EC] p-2.5 space-y-1 text-[11px] font-mono">
-              <div className="flex justify-between">
-                <span className="text-[#6B7280]">{t("Margin Required", "所需保证金")}</span>
-                <span className="font-semibold text-[#0B0D12]">${estMargin.toFixed(2)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#6B7280]">{t("Est. Liq Price", "预估强平价")}</span>
-                <span className="font-semibold text-amber-600">
-                  {estLiqPx > 0 ? fmtPrice(estLiqPx) : "—"}
-                </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-[#6B7280]">{t("Builder Fee", "MERIDIAN 路由费")}</span>
-                <span className="font-semibold text-emerald-700">0.05%</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            {isConnected && approvedBuilderFee < BUILDER_FEE_TENTHS_BP && (
-              <button
-                type="button"
-                onClick={handleApproveBuilder}
-                disabled={submitting}
-                className="w-full py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 text-[11px] font-semibold flex items-center justify-center gap-1.5 transition"
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                {t("Enable MERIDIAN Builder (0.05%)", "开启 MERIDIAN Builder 极速路由 (0.05%)")}
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={isConnected ? handlePlaceOrder : () => setShowConnectModal(true)}
-              disabled={submitting}
-              className={`w-full py-3 rounded-xl text-xs font-bold text-white transition flex items-center justify-center gap-1.5 shadow-xs ${
-                !isConnected
-                  ? "bg-[#0B0D12] hover:bg-[#1F2430]"
-                  : side === "long"
-                  ? "bg-emerald-600 hover:bg-emerald-700"
-                  : "bg-rose-600 hover:bg-rose-700"
-              }`}
-            >
-              {!isConnected ? (
-                <>
-                  <Wallet className="w-3.5 h-3.5" />
-                  {t("Connect Wallet to Trade", "连接钱包开始交易")}
-                </>
-              ) : submitting ? (
-                t("Signing...", "签名中...")
-              ) : (
-                <>
-                  <Zap className="w-3.5 h-3.5" />
-                  {side === "long" ? t("Long", "做多") : t("Short", "做空")} {selectedCoin} · {leverage}×
-                </>
-              )}
-            </button>
-
-            {statusMsg && (
-              <div
-                className={`p-2.5 rounded-xl text-[11px] border flex items-start justify-between gap-2 ${
-                  statusMsg.kind === "ok"
-                    ? "bg-emerald-50 border-emerald-200 text-emerald-800"
-                    : "bg-rose-50 border-rose-200 text-rose-800"
-                }`}
-              >
-                <span className="break-words">{statusMsg.text}</span>
-                <button type="button" onClick={() => setStatusMsg(null)}>
-                  <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
-
-            {/* Quick Margin Funding Helper */}
-            <div className="pt-1 flex items-center justify-between text-[11px] text-[#6B7280]">
-              <Link to="/bridge" className="hover:text-[#0B0D12] font-semibold inline-flex items-center gap-1">
-                {t("Bridge USDC", "跨链 USDC")}
-                <ArrowUpRight className="w-3 h-3" />
-              </Link>
-              <a
-                href="https://app.hyperliquid.xyz/trade"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hover:text-emerald-700 font-semibold inline-flex items-center gap-1"
-              >
-                {t("Deposit Margin", "充值保证金")}
-                <ArrowUpRight className="w-3 h-3" />
-              </a>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Bottom Portfolio Panel: Positions / Open Orders / Trade History */}
-      <div className="rounded-2xl bg-white border border-[#E6E7EC] p-4 shadow-2xs space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F3F4F6] pb-2.5">
-          <div className="flex items-center gap-1.5">
-            {(
-              [
-                ["positions", `${t("Positions", "当前持仓")} (${positions.length})`],
-                ["orders", `${t("Open Orders", "当前挂单")} (${openOrders.length})`],
-                ["fills", `${t("Trade History", "成交记录")} (${userFills.length})`],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setPortfolioTab(key)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
-                  portfolioTab === key
-                    ? "bg-[#0B0D12] text-white"
-                    : "text-[#6B7280] hover:bg-[#F3F4F6] hover:text-[#0B0D12]"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-
-          <div className="text-[11px] font-mono text-[#6B7280]">
-            {t("Withdrawable", "可提取")}: <span className="font-bold text-[#0B0D12]">${withdrawable.toFixed(2)}</span>
-          </div>
-        </div>
-
-        {!isConnected ? (
-          <div className="py-8 text-center text-xs text-[#6B7280]">
-            {t(
-              "Connect your wallet to view live Hyperliquid positions, open orders, and PnL.",
-              "连接钱包即可查看实时 Hyperliquid 持仓、挂单与盈亏。"
-            )}
-          </div>
-        ) : portfolioTab === "positions" ? (
-          positions.length === 0 ? (
-            <div className="py-8 text-center text-xs text-[#6B7280]">
-              {t("No open Perps positions yet.", "暂无持仓。")}
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs font-mono">
-                <thead>
-                  <tr className="text-left text-[10px] uppercase text-[#6B7280] border-b border-[#F3F4F6]">
-                    <th className="py-2 pr-3">Market</th>
-                    <th className="py-2 pr-3">Size</th>
-                    <th className="py-2 pr-3">Entry</th>
-                    <th className="py-2 pr-3">Liq. Price</th>
-                    <th className="py-2 pr-3">uPnL (ROE)</th>
-                    <th className="py-2 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F3F4F6]">
-                  {positions.map((p) => (
-                    <tr key={p.coin}>
-                      <td className="py-2.5 pr-3 font-bold text-[#0B0D12]">
-                        {p.coin}-USD{" "}
-                        <span
-                          className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${
-                            p.szi > 0
-                              ? "bg-emerald-50 text-emerald-700"
-                              : "bg-rose-50 text-rose-700"
-                          }`}
-                        >
-                          {p.szi > 0 ? "LONG" : "SHORT"} {p.leverage}×
-                        </span>
-                      </td>
-                      <td className="py-2.5 pr-3">
-                        {Math.abs(p.szi)} ({fmtCompactUsd(p.positionValue)})
-                      </td>
-                      <td className="py-2.5 pr-3">{fmtPrice(p.entryPx)}</td>
-                      <td className="py-2.5 pr-3 text-amber-600">
-                        {p.liquidationPx ? fmtPrice(p.liquidationPx) : "—"}
-                      </td>
-                      <td
-                        className={`py-2.5 pr-3 font-bold ${
-                          p.unrealizedPnl >= 0 ? "text-emerald-600" : "text-rose-600"
-                        }`}
-                      >
-                        {p.unrealizedPnl >= 0 ? "+" : ""}
-                        ${p.unrealizedPnl.toFixed(2)} ({p.returnOnEquity >= 0 ? "+" : ""}
-                        {p.returnOnEquity.toFixed(1)}%)
-                      </td>
-                      <td className="py-2.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleClosePosition(p)}
-                          disabled={submitting}
-                          className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold"
-                        >
-                          {t("Close", "市价平仓")}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )
-        ) : portfolioTab === "orders" ? (
-          openOrders.length === 0 ? (
-            <div className="py-8 text-center text-xs text-[#6B7280]">
-              {t("No open limit orders.", "暂无挂单。")}
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs font-mono">
-                <thead>
-                  <tr className="text-left text-[10px] uppercase text-[#6B7280] border-b border-[#F3F4F6]">
-                    <th className="py-2 pr-3">Market</th>
-                    <th className="py-2 pr-3">Side</th>
-                    <th className="py-2 pr-3">Limit Price</th>
-                    <th className="py-2 pr-3">Size</th>
-                    <th className="py-2 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#F3F4F6]">
-                  {openOrders.map((o) => (
-                    <tr key={o.oid}>
-                      <td className="py-2.5 pr-3 font-bold text-[#0B0D12]">{o.coin}-USD</td>
-                      <td className={`py-2.5 pr-3 font-bold ${o.side === "B" ? "text-emerald-600" : "text-rose-600"}`}>
-                        {o.side === "B" ? "BUY" : "SELL"}
-                      </td>
-                      <td className="py-2.5 pr-3">${Number(o.limitPx).toLocaleString()}</td>
-                      <td className="py-2.5 pr-3">{o.sz}</td>
-                      <td className="py-2.5 text-right">
-                        <button
-                          type="button"
-                          onClick={() => handleCancelOrder(o)}
-                          disabled={submitting}
-                          className="px-2.5 py-1 rounded-lg bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#0B0D12] text-[11px] font-semibold"
-                        >
-                          {t("Cancel", "撤单")}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )
-        ) : userFills.length === 0 ? (
-          <div className="py-8 text-center text-xs text-[#6B7280]">
-            {t("No recent trade fills.", "暂无历史成交记录。")}
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs font-mono">
-              <thead>
-                <tr className="text-left text-[10px] uppercase text-[#6B7280] border-b border-[#F3F4F6]">
-                  <th className="py-2 pr-3">Market</th>
-                  <th className="py-2 pr-3">Side</th>
-                  <th className="py-2 pr-3">Price</th>
-                  <th className="py-2 pr-3">Size</th>
-                  <th className="py-2 pr-3">Closed PnL</th>
-                  <th className="py-2 text-right">Time</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#F3F4F6]">
-                {userFills.map((f, idx) => (
-                  <tr key={idx}>
-                    <td className="py-2 pr-3 font-bold text-[#0B0D12]">{f.coin}-USD</td>
-                    <td className={`py-2 pr-3 font-bold ${f.side === "B" ? "text-emerald-600" : "text-rose-600"}`}>
-                      {f.side === "B" ? "BUY" : "SELL"}
-                    </td>
-                    <td className="py-2 pr-3">${Number(f.px).toLocaleString()}</td>
-                    <td className="py-2 pr-3">{f.sz}</td>
-                    <td className={`py-2 pr-3 ${Number(f.closedPnl) >= 0 ? "text-emerald-600" : "text-rose-600"}`}>
-                      ${Number(f.closedPnl).toFixed(2)}
-                    </td>
-                    <td className="py-2 text-right text-[#6B7280]">
-                      {new Date(f.time).toLocaleTimeString([], { hour12: false })}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
       </div>
     </div>
   );
