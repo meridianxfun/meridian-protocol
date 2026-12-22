@@ -19,15 +19,76 @@ import {
   X,
   Send,
   KeyRound,
+  Share2,
+  Download,
+  Droplets,
+  Trophy,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { useWallet } from "../context/WalletContext";
 import { useLaunchpadData, useDeployment, type TokenItem, type VaultItem } from "../hooks/useLaunchpadData";
-import { ANCHOR_TOKEN_ABI, DEEP_FACTORY_ABI, WETH_ABI } from "../config/abis";
+import { ANCHOR_TOKEN_ABI, DEEP_FACTORY_ABI, MERIDIAN_STAKING_ABI, WETH_ABI } from "../config/abis";
 import { getChainById, getExplorerUrl } from "../config/chains";
 import { getPairTicker, getAnchorDecimals } from "../config/stocks";
 import { StockBadge, TokenAvatar, formatUsd, formatCompact, shortAddr } from "../components/Brand";
 
-type ProfileTab = "created" | "holdings" | "vaults" | "assets" | "send";
+type ProfileTab = "defi" | "holdings" | "created" | "vaults" | "assets" | "send";
+
+interface LpPosSummary {
+  tokenId: bigint;
+  symbol0: string;
+  symbol1: string;
+  fee: number;
+  isFull: boolean;
+  tickLower: number;
+  tickUpper: number;
+  liquidity: bigint;
+}
+
+const STAKING_ADDR = "0xc2842f9e1a65c846cdb362d55fdb2e65a100577a" as Address;
+const MRDN_ADDR = "0xe7d95AF2A587407fCEfc732c8755c3A693bf37E6" as Address;
+const POSITION_MANAGER = "0xC0836E5B058BBE22ae2266e1AC488A1A0fD8DCE8" as Address;
+
+const NFPM_READ_ABI = [
+  {
+    type: "function",
+    name: "balanceOf",
+    stateMutability: "view",
+    inputs: [{ name: "owner", type: "address" }],
+    outputs: [{ name: "", type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "tokenOfOwnerByIndex",
+    stateMutability: "view",
+    inputs: [
+      { name: "owner", type: "address" },
+      { name: "index", type: "uint256" },
+    ],
+    outputs: [{ name: "", type: "uint256" }],
+  },
+  {
+    type: "function",
+    name: "positions",
+    stateMutability: "view",
+    inputs: [{ name: "tokenId", type: "uint256" }],
+    outputs: [
+      { name: "nonce", type: "uint96" },
+      { name: "operator", type: "address" },
+      { name: "token0", type: "address" },
+      { name: "token1", type: "address" },
+      { name: "fee", type: "uint24" },
+      { name: "tickLower", type: "int24" },
+      { name: "tickUpper", type: "int24" },
+      { name: "liquidity", type: "uint128" },
+      { name: "feeGrowthInside0LastX128", type: "uint256" },
+      { name: "feeGrowthInside1LastX128", type: "uint256" },
+      { name: "tokensOwed0", type: "uint128" },
+      { name: "tokensOwed1", type: "uint128" },
+    ],
+  },
+] as const;
 
 interface TokenHolding {
   token: TokenItem;
@@ -111,13 +172,13 @@ export function ProfilePage() {
   const { deployment } = useDeployment();
   const activeChain = getChainById(selectedChainId);
 
-  const initialTab = (searchParams.get("tab") as ProfileTab) || "created";
+  const initialTab = (searchParams.get("tab") as ProfileTab) || "defi";
   const [tab, setTab] = useState<ProfileTab>(
-    ["created", "holdings", "vaults", "assets", "send"].includes(initialTab) ? initialTab : "created"
+    ["defi", "created", "holdings", "vaults", "assets", "send"].includes(initialTab) ? initialTab : "defi"
   );
   useEffect(() => {
     const q = searchParams.get("tab") as ProfileTab | null;
-    if (q && ["created", "holdings", "vaults", "assets", "send"].includes(q)) {
+    if (q && ["defi", "created", "holdings", "vaults", "assets", "send"].includes(q)) {
       setTab(q);
     }
   }, [searchParams]);
@@ -138,6 +199,12 @@ export function ProfilePage() {
   const [tokenHoldings, setTokenHoldings] = useState<TokenHolding[]>([]);
   const [vaultHoldings, setVaultHoldings] = useState<VaultHolding[]>([]);
   const [anchorBalances, setAnchorBalances] = useState<AnchorBalance[]>([]);
+  const [stakedMrdn, setStakedMrdn] = useState<number>(0);
+  const [pendingWeth, setPendingWeth] = useState<number>(0);
+  const [pendingMrdn, setPendingMrdn] = useState<number>(0);
+  const [lpPositions, setLpPositions] = useState<LpPosSummary[]>([]);
+  const [showShareCard, setShowShareCard] = useState(false);
+  const [hideUsdOnCard, setHideUsdOnCard] = useState(false);
   const [busyAddr, setBusyAddr] = useState<string | null>(null);
   const [unwrapping, setUnwrapping] = useState(false);
   const [actionMsg, setActionMsg] = useState<string | null>(null);
@@ -273,12 +340,16 @@ export function ProfilePage() {
       setTokenHoldings([]);
       setVaultHoldings([]);
       setAnchorBalances([]);
+      setStakedMrdn(0);
+      setPendingWeth(0);
+      setPendingMrdn(0);
+      setLpPositions([]);
       return;
     }
 
     setLoadingBalances(true);
     try {
-      const [ethWei, wethRaw, tBals, vBals, aBals] = await Promise.all([
+      const [ethWei, wethRaw, tBals, vBals, aBals, stakedRaw, pendWethRaw, pendMrdnRaw, lpCountRaw] = await Promise.all([
         publicClient.getBalance({ address }),
         publicClient
           .readContract({
@@ -324,7 +395,111 @@ export function ProfilePage() {
               .catch(() => 0n)
           )
         ),
+        publicClient
+          .readContract({
+            address: STAKING_ADDR,
+            abi: MERIDIAN_STAKING_ABI,
+            functionName: "stakedBalance",
+            args: [address],
+          })
+          .catch(() => 0n),
+        publicClient
+          .readContract({
+            address: STAKING_ADDR,
+            abi: MERIDIAN_STAKING_ABI,
+            functionName: "pendingRewards",
+            args: [address],
+          })
+          .catch(() => 0n),
+        publicClient
+          .readContract({
+            address: STAKING_ADDR,
+            abi: MERIDIAN_STAKING_ABI,
+            functionName: "pendingMrdnRewards",
+            args: [address],
+          })
+          .catch(() => 0n),
+        publicClient
+          .readContract({
+            address: POSITION_MANAGER,
+            abi: NFPM_READ_ABI,
+            functionName: "balanceOf",
+            args: [address],
+          })
+          .catch(() => 0n),
       ]);
+
+      setStakedMrdn(Number(formatEther((stakedRaw as bigint) ?? 0n)));
+      setPendingWeth(Number(formatEther((pendWethRaw as bigint) ?? 0n)));
+      setPendingMrdn(Number(formatEther((pendMrdnRaw as bigint) ?? 0n)));
+
+      // Read active Uniswap V3 LP NFTs (up to 15)
+      const lpCount = Math.min(Number((lpCountRaw as bigint) ?? 0n), 15);
+      if (lpCount > 0) {
+        const symMap = new Map<string, string>();
+        symMap.set(WETH_ADDR.toLowerCase(), "ETH");
+        anchors.forEach((a) => {
+          if (a.address.toLowerCase() !== WETH_ADDR.toLowerCase()) {
+            symMap.set(a.address.toLowerCase(), a.xSymbol ?? a.symbol);
+          }
+        });
+        tokens.forEach((t) => symMap.set(t.address.toLowerCase(), t.symbol));
+
+        const ids = (
+          await Promise.all(
+            Array.from({ length: lpCount }, (_, i) =>
+              publicClient
+                .readContract({
+                  address: POSITION_MANAGER,
+                  abi: NFPM_READ_ABI,
+                  functionName: "tokenOfOwnerByIndex",
+                  args: [address, BigInt(i)],
+                })
+                .catch(() => null)
+            )
+          )
+        ).filter((x): x is bigint => typeof x === "bigint");
+
+        const rawPos = await Promise.all(
+          ids.map((id) =>
+            publicClient
+              .readContract({
+                address: POSITION_MANAGER,
+                abi: NFPM_READ_ABI,
+                functionName: "positions",
+                args: [id],
+              })
+              .catch(() => null)
+          )
+        );
+
+        const lpList: LpPosSummary[] = [];
+        ids.forEach((id, i) => {
+          const p = rawPos[i] as any;
+          if (!p) return;
+          const liq = p[7] as bigint;
+          const owed0 = p[10] as bigint;
+          const owed1 = p[11] as bigint;
+          if (liq === 0n && owed0 === 0n && owed1 === 0n) return;
+          const t0 = String(p[2]).toLowerCase();
+          const t1 = String(p[3]).toLowerCase();
+          const tl = Number(p[5]);
+          const tu = Number(p[6]);
+          lpList.push({
+            tokenId: id,
+            symbol0: symMap.get(t0) || shortAddr(p[2]),
+            symbol1: symMap.get(t1) || shortAddr(p[3]),
+            fee: Number(p[4]),
+            isFull: tl <= -887200 && tu >= 887200,
+            tickLower: tl,
+            tickUpper: tu,
+            liquidity: liq,
+          });
+        });
+        setLpPositions(lpList.reverse());
+      } else {
+        setLpPositions([]);
+      }
 
       const ethNum = Number(formatEther(ethWei));
       setNativeEth(ethNum);
@@ -456,12 +631,164 @@ export function ProfilePage() {
     }
   };
 
-  const totalPortfolioUsd =
-    tokenHoldings.reduce((s, h) => s + h.valueUsd, 0) +
-    vaultHoldings.reduce((s, h) => s + h.valueUsd, 0) +
-    anchorBalances.reduce((s, h) => s + h.valueUsd, 0);
+  const mrdnToken = useMemo(
+    () => tokens.find((t) => t.address.toLowerCase() === MRDN_ADDR.toLowerCase()),
+    [tokens]
+  );
+  const ethPriceUsd = anchors.find((a) => a.symbol === "ETH")?.priceUsd ?? 2500;
+  const mrdnPriceUsd = mrdnToken?.priceUsd ?? 0;
+  const heldMrdn = useMemo(
+    () => tokenHoldings.find((h) => h.token.address.toLowerCase() === MRDN_ADDR.toLowerCase())?.balance ?? 0,
+    [tokenHoldings]
+  );
+  const stakedMrdnUsd = stakedMrdn * mrdnPriceUsd;
+  const pendingRewardsUsd = pendingWeth * ethPriceUsd + pendingMrdn * mrdnPriceUsd;
+  const s1PointsStaked = Math.round((stakedMrdn / 1000) * 3);
+  const s1PointsHeld = Math.round(heldMrdn / 1000);
+  const s1PointsTotal = s1PointsStaked + s1PointsHeld;
 
-  const totalUnclaimedUsd = createdTokens.reduce((s, t) => s + t.unclaimedFeesUsd, 0);
+  const tokensUsd = tokenHoldings.reduce((s, h) => s + h.valueUsd, 0);
+  const vaultsUsd = vaultHoldings.reduce((s, h) => s + h.valueUsd, 0);
+  const anchorsUsd = anchorBalances.reduce((s, h) => s + h.valueUsd, 0);
+  const totalPortfolioUsd = tokensUsd + vaultsUsd + anchorsUsd + stakedMrdnUsd + pendingRewardsUsd;
+
+  const downloadPortfolioCardPng = () => {
+    if (!address) return;
+    const w = 1200;
+    const h = 675;
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+
+    // Background — Swiss editorial dark slate
+    ctx.fillStyle = "#0B0D12";
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle grid
+    ctx.strokeStyle = "rgba(255,255,255,0.04)";
+    ctx.lineWidth = 1;
+    for (let x = 60; x < w; x += 60) {
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+    }
+    for (let y = 60; y < h; y += 60) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+
+    // Emerald glow accent top-right
+    const grad = ctx.createRadialGradient(w - 180, 120, 20, w - 180, 120, 380);
+    grad.addColorStop(0, "rgba(16,185,129,0.22)");
+    grad.addColorStop(1, "rgba(16,185,129,0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, w, h);
+
+    // Top bar: Brand + Network badge
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "700 26px system-ui, -apple-system, sans-serif";
+    ctx.fillText("MERIDIAN", 64, 82);
+    ctx.fillStyle = "#10B981";
+    ctx.beginPath();
+    ctx.arc(212, 73, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = "rgba(16,185,129,0.16)";
+    ctx.beginPath();
+    ctx.roundRect(w - 310, 50, 246, 42, 21);
+    ctx.fill();
+    ctx.fillStyle = "#34D399";
+    ctx.font = "600 15px ui-monospace, SFMono-Regular, monospace";
+    ctx.fillText("INK MAINNET · PORTFOLIO", w - 290, 76);
+
+    // User identity
+    const title = profile.name || shortAddr(address);
+    const sub = profile.handle ? `@${profile.handle} · ${shortAddr(address)}` : shortAddr(address);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.font = "700 44px Georgia, serif";
+    ctx.fillText(title, 64, 175);
+    ctx.fillStyle = "#9CA3AF";
+    ctx.font = "500 18px ui-monospace, SFMono-Regular, monospace";
+    ctx.fillText(sub, 64, 210);
+
+    // Hero Net Worth or Points
+    ctx.fillStyle = "#9CA3AF";
+    ctx.font = "600 15px system-ui, -apple-system, sans-serif";
+    ctx.fillText(hideUsdOnCard ? "SEASON 1 POINTS (3× STAKING BOOST)" : "TOTAL INK PORTFOLIO VALUE", 64, 282);
+    ctx.fillStyle = "#34D399";
+    ctx.font = "700 68px ui-monospace, SFMono-Regular, monospace";
+    ctx.fillText(
+      hideUsdOnCard ? `${s1PointsTotal.toLocaleString("en-US")} PTS` : formatUsd(totalPortfolioUsd),
+      64,
+      358
+    );
+
+    // 4 Stat cards at bottom
+    const cards = [
+      {
+        label: "SEASON 1 POINTS (3×)",
+        val: `${s1PointsTotal.toLocaleString("en-US")} pts`,
+        sub: stakedMrdn > 0 ? "3× Staker Active" : "1× Holder",
+      },
+      {
+        label: "$MRDN STAKED",
+        val: `${formatCompact(stakedMrdn)}`,
+        sub: hideUsdOnCard ? "Zero lock-up" : formatUsd(stakedMrdnUsd),
+      },
+      {
+        label: "UNISWAP V3 LP NFTS",
+        val: `${lpPositions.length}`,
+        sub: "Active on Ink",
+      },
+      {
+        label: "HOLDINGS & LAUNCHES",
+        val: `${tokenHoldings.length + vaultHoldings.length} / ${createdTokens.length}`,
+        sub: "Positions / Created",
+      },
+    ];
+    const cardW = 256;
+    const gap = 16;
+    cards.forEach((c, idx) => {
+      const cx = 64 + idx * (cardW + gap);
+      const cy = 425;
+      ctx.fillStyle = "rgba(255,255,255,0.05)";
+      ctx.strokeStyle = "rgba(255,255,255,0.1)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(cx, cy, cardW, 145, 20);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = "#9CA3AF";
+      ctx.font = "600 13px system-ui, -apple-system, sans-serif";
+      ctx.fillText(c.label, cx + 22, cy + 38);
+
+      ctx.fillStyle = "#FFFFFF";
+      ctx.font = "700 30px ui-monospace, SFMono-Regular, monospace";
+      ctx.fillText(c.val, cx + 22, cy + 88);
+
+      ctx.fillStyle = "#34D399";
+      ctx.font = "500 14px ui-monospace, SFMono-Regular, monospace";
+      ctx.fillText(c.sub, cx + 22, cy + 120);
+    });
+
+    // Footer
+    ctx.fillStyle = "#6B7280";
+    ctx.font = "500 16px ui-monospace, SFMono-Regular, monospace";
+    ctx.fillText("meridianx.fun/profile · 100% On-Chain Verified", 64, 630);
+    ctx.fillStyle = "#9CA3AF";
+    ctx.fillText("@Meridianfun · @inkonchain", w - 310, 630);
+
+    const a = document.createElement("a");
+    a.href = canvas.toDataURL("image/png");
+    a.download = `meridian-portfolio-${shortAddr(address).replace(/[^a-zA-Z0-9]/g, "")}.png`;
+    a.click();
+  };
 
   if (!isConnected || !address) {
     return (
@@ -551,6 +878,14 @@ export function ProfilePage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={() => setShowShareCard(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-full text-xs font-semibold bg-[#0B0D12] hover:bg-[#1F2430] text-white transition"
+          >
+            <Share2 className="w-3.5 h-3.5 text-emerald-400" />
+            Share Card
+          </button>
           {hasEmbeddedWallet && (
             <button
               type="button"
@@ -706,33 +1041,204 @@ export function ProfilePage() {
         </div>
       )}
 
+      {/* Shareable Portfolio Card Modal */}
+      {showShareCard && (
+        <div
+          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setShowShareCard(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg rounded-3xl bg-white border border-[#E2E4EA] shadow-2xl p-5 sm:p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-[#0B0D12] inline-flex items-center gap-2">
+                <Share2 className="w-4 h-4 text-emerald-600" />
+                Share Portfolio Card
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowShareCard(false)}
+                className="w-8 h-8 rounded-full bg-[#F3F4F6] hover:bg-[#E5E7EB] flex items-center justify-center text-[#525866]"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Live Card Preview */}
+            <div className="rounded-2xl bg-[#0B0D12] text-white p-5 space-y-4 relative overflow-hidden border border-white/10">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 font-bold tracking-tight text-sm">
+                  MERIDIAN
+                  <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                </div>
+                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[10px] font-mono font-semibold">
+                  INK MAINNET · PORTFOLIO
+                </span>
+              </div>
+
+              <div>
+                <div className="font-serif text-xl font-bold truncate">{profile.name || shortAddr(address)}</div>
+                <div className="text-[11px] font-mono text-white/60">
+                  {profile.handle ? `@${profile.handle} · ` : ""}
+                  {shortAddr(address)}
+                </div>
+              </div>
+
+              <div>
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-white/60">
+                  {hideUsdOnCard ? "Season 1 Points (3× Staking Boost)" : "Total Ink Portfolio Value"}
+                </div>
+                <div className="font-mono text-3xl font-bold text-emerald-400 tabular-nums mt-0.5">
+                  {hideUsdOnCard ? `${s1PointsTotal.toLocaleString("en-US")} PTS` : formatUsd(totalPortfolioUsd)}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-white/10 text-[11px]">
+                <div className="rounded-xl bg-white/5 p-2.5">
+                  <div className="text-[9px] text-white/60 uppercase">S1 Points</div>
+                  <div className="font-mono font-bold text-white mt-0.5 tabular-nums">
+                    {s1PointsTotal.toLocaleString("en-US")}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-white/5 p-2.5">
+                  <div className="text-[9px] text-white/60 uppercase">Staked $MRDN</div>
+                  <div className="font-mono font-bold text-white mt-0.5 tabular-nums">
+                    {formatCompact(stakedMrdn)}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-white/5 p-2.5">
+                  <div className="text-[9px] text-white/60 uppercase">V3 LP NFTs</div>
+                  <div className="font-mono font-bold text-white mt-0.5 tabular-nums">{lpPositions.length}</div>
+                </div>
+                <div className="rounded-xl bg-white/5 p-2.5">
+                  <div className="text-[9px] text-white/60 uppercase">Positions</div>
+                  <div className="font-mono font-bold text-white mt-0.5 tabular-nums">
+                    {tokenHoldings.length + vaultHoldings.length}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => setHideUsdOnCard((v) => !v)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-full text-xs font-semibold bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[#0B0D12] transition"
+              >
+                {hideUsdOnCard ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                {hideUsdOnCard ? "Show $ Value" : "Hide $ Value"}
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={downloadPortfolioCardPng}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold bg-white border border-[#E2E4EA] hover:border-[#0B0D12] text-[#0B0D12] transition"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Download PNG
+                </button>
+                <a
+                  href={`https://x.com/intent/tweet?text=${encodeURIComponent(
+                    `Tracking my @inkonchain DeFi portfolio on @Meridianfun:\n\n• Season 1 Points (3× Boost): ${s1PointsTotal.toLocaleString("en-US")} pts\n• $MRDN Staked: ${formatCompact(stakedMrdn)}\n• Active V3 LP NFTs: ${lpPositions.length}\n\nCheck yours live at https://meridianx.fun/profile`
+                  )}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="swiss-btn-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-semibold"
+                >
+                  Share on X <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Summary Metrics */}
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div className="swiss-card rounded-2xl p-4 sm:p-5">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">Est. Portfolio</div>
-          <div className="font-mono text-2xl font-bold text-[#0B0D12] mt-1">{formatUsd(totalPortfolioUsd)}</div>
-          <div className="text-[11px] text-[#6B7280] mt-0.5">{nativeEth.toFixed(5)} native ETH</div>
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">Total Net Worth</div>
+          <div className="font-mono text-2xl font-bold text-[#0B0D12] mt-1 tabular-nums">{formatUsd(totalPortfolioUsd)}</div>
+          <div className="text-[11px] text-[#6B7280] mt-0.5 tabular-nums">{nativeEth.toFixed(5)} native ETH</div>
         </div>
         <div className="swiss-card rounded-2xl p-4 sm:p-5">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">Tokens Launched</div>
-          <div className="font-mono text-2xl font-bold text-[#0B0D12] mt-1">{createdTokens.length}</div>
-          <div className="text-[11px] text-[#6B7280] mt-0.5">Live on MERIDIAN</div>
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280] inline-flex items-center gap-1">
+            <Trophy className="w-3 h-3 text-emerald-600" />
+            Season 1 Points
+          </div>
+          <div className="font-mono text-2xl font-bold text-emerald-600 mt-1 tabular-nums">
+            {s1PointsTotal.toLocaleString("en-US")}
+          </div>
+          <div className="text-[11px] text-[#6B7280] mt-0.5 tabular-nums">
+            3× Stake: {s1PointsStaked.toLocaleString("en-US")} · 1× Hold: {s1PointsHeld.toLocaleString("en-US")}
+          </div>
         </div>
         <div className="swiss-card rounded-2xl p-4 sm:p-5">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">Unclaimed Fees</div>
-          <div className="font-mono text-2xl font-bold text-emerald-700 mt-1">{formatUsd(totalUnclaimedUsd)}</div>
-          <div className="text-[11px] text-[#6B7280] mt-0.5">Ready to cycle on-chain</div>
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">Staked $MRDN</div>
+          <div className="font-mono text-2xl font-bold text-[#0B0D12] mt-1 tabular-nums">{formatCompact(stakedMrdn)}</div>
+          <div className="text-[11px] text-emerald-700 mt-0.5 tabular-nums">
+            {stakedMrdn > 0 ? `${formatUsd(stakedMrdnUsd)} · +${pendingWeth.toFixed(4)} WETH` : "Earn dual WETH + $MRDN"}
+          </div>
         </div>
         <div className="swiss-card rounded-2xl p-4 sm:p-5">
           <div className="text-[11px] font-semibold uppercase tracking-wider text-[#6B7280]">Active Positions</div>
-          <div className="font-mono text-2xl font-bold text-[#0B0D12] mt-1">
-            {tokenHoldings.length + vaultHoldings.length}
+          <div className="font-mono text-2xl font-bold text-[#0B0D12] mt-1 tabular-nums">
+            {tokenHoldings.length + vaultHoldings.length + lpPositions.length + (stakedMrdn > 0 ? 1 : 0)}
           </div>
           <div className="text-[11px] text-[#6B7280] mt-0.5">
-            {tokenHoldings.length} tokens · {vaultHoldings.length} vaults
+            {tokenHoldings.length} tokens · {lpPositions.length} LP · {createdTokens.length} launched
           </div>
         </div>
       </section>
+
+      {/* Portfolio Allocation Bar */}
+      {totalPortfolioUsd > 0 && (
+        <section className="swiss-card rounded-2xl p-4 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <span className="font-semibold uppercase tracking-wider text-[#6B7280]">Portfolio Allocation</span>
+            <div className="flex flex-wrap items-center gap-3 font-mono text-[#525866]">
+              {stakedMrdnUsd > 0 && (
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  Staked {((stakedMrdnUsd / totalPortfolioUsd) * 100).toFixed(0)}%
+                </span>
+              )}
+              {tokensUsd > 0 && (
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-[#0B0D12]" />
+                  Tokens {((tokensUsd / totalPortfolioUsd) * 100).toFixed(0)}%
+                </span>
+              )}
+              {anchorsUsd > 0 && (
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-indigo-500" />
+                  ETH / Anchors {((anchorsUsd / totalPortfolioUsd) * 100).toFixed(0)}%
+                </span>
+              )}
+              {vaultsUsd > 0 && (
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-amber-500" />
+                  Vaults {((vaultsUsd / totalPortfolioUsd) * 100).toFixed(0)}%
+                </span>
+              )}
+            </div>
+          </div>
+          <div className="w-full h-2 rounded-full bg-[#ECEEF2] overflow-hidden flex">
+            {stakedMrdnUsd > 0 && (
+              <div className="bg-emerald-500 h-full" style={{ width: `${(stakedMrdnUsd / totalPortfolioUsd) * 100}%` }} />
+            )}
+            {tokensUsd > 0 && (
+              <div className="bg-[#0B0D12] h-full" style={{ width: `${(tokensUsd / totalPortfolioUsd) * 100}%` }} />
+            )}
+            {anchorsUsd > 0 && (
+              <div className="bg-indigo-500 h-full" style={{ width: `${(anchorsUsd / totalPortfolioUsd) * 100}%` }} />
+            )}
+            {vaultsUsd > 0 && (
+              <div className="bg-amber-500 h-full" style={{ width: `${(vaultsUsd / totalPortfolioUsd) * 100}%` }} />
+            )}
+          </div>
+        </section>
+      )}
 
       {actionMsg && (
         <div className="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-xs font-medium text-emerald-800">
@@ -749,8 +1255,9 @@ export function ProfilePage() {
       <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
         {(
           [
-            ["created", `Created (${createdTokens.length})`, Sparkles],
+            ["defi", `Staking & LP (${(stakedMrdn > 0 ? 1 : 0) + lpPositions.length})`, Droplets],
             ["holdings", `Holdings (${tokenHoldings.length})`, Coins],
+            ["created", `Created (${createdTokens.length})`, Sparkles],
             ["vaults", `Vaults (${vaultHoldings.length})`, Layers],
             ["assets", `Wallet Assets (${anchorBalances.length})`, Wallet],
             ["send", "Send Token", Send],
@@ -771,6 +1278,106 @@ export function ProfilePage() {
           </button>
         ))}
       </div>
+
+      {/* Tab Content: Staking & LP */}
+      {tab === "defi" && (
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {/* Staking Position Card */}
+          <div className="swiss-card rounded-3xl p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Trophy className="w-4 h-4 text-emerald-600" />
+                <h2 className="text-sm font-bold text-[#0B0D12]">$MRDN Staking (3× S1 Boost)</h2>
+              </div>
+              <Link
+                to="/stake"
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#0B0D12] text-white text-[11px] font-semibold"
+              >
+                Manage Stake <ArrowUpRight className="w-3 h-3" />
+              </Link>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-2xl bg-[#FAFAF8] border border-[#E2E4EA] p-3.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7280]">Staked Balance</div>
+                <div className="font-mono text-lg font-bold text-[#0B0D12] mt-1 tabular-nums">
+                  {formatCompact(stakedMrdn)} $MRDN
+                </div>
+                <div className="text-[11px] font-mono text-[#6B7280]">{formatUsd(stakedMrdnUsd)}</div>
+              </div>
+              <div className="rounded-2xl bg-[#FAFAF8] border border-[#E2E4EA] p-3.5">
+                <div className="text-[10px] font-semibold uppercase tracking-wider text-[#6B7280]">Pending Yield</div>
+                <div className="font-mono text-sm font-bold text-emerald-600 mt-1 tabular-nums">
+                  {pendingWeth.toFixed(5)} WETH
+                </div>
+                <div className="text-[11px] font-mono text-[#525866] tabular-nums">
+                  + {formatCompact(pendingMrdn)} $MRDN
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center justify-between text-xs pt-1 border-t border-[#ECEEF2]">
+              <span className="text-[#6B7280]">Season 1 Points from Staking (3×)</span>
+              <Link to="/leaderboard" className="font-mono font-bold text-emerald-600 hover:underline tabular-nums">
+                {s1PointsStaked.toLocaleString("en-US")} pts →
+              </Link>
+            </div>
+          </div>
+
+          {/* Uniswap V3 LP Positions Card */}
+          <div className="swiss-card rounded-3xl p-5 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Droplets className="w-4 h-4 text-emerald-600" />
+                <h2 className="text-sm font-bold text-[#0B0D12]">Uniswap V3 LP NFTs ({lpPositions.length})</h2>
+              </div>
+              <Link
+                to="/pools"
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#0B0D12] text-white text-[11px] font-semibold"
+              >
+                Manage LP <ArrowUpRight className="w-3 h-3" />
+              </Link>
+            </div>
+
+            {lpPositions.length === 0 ? (
+              <div className="rounded-2xl bg-[#FAFAF8] border border-[#E2E4EA] p-5 text-center space-y-2">
+                <p className="text-xs font-semibold text-[#0B0D12]">No active Uniswap V3 LP NFTs yet</p>
+                <p className="text-[11px] text-[#6B7280]">
+                  Farm up to 1% V3 trading fees on Ink with concentrated CLMM ranges.
+                </p>
+                <Link
+                  to="/pools"
+                  className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-800"
+                >
+                  Explore Top Yield Pools →
+                </Link>
+              </div>
+            ) : (
+              <div className="divide-y divide-[#ECEEF2]">
+                {lpPositions.map((lp) => (
+                  <div key={lp.tokenId.toString()} className="py-2.5 flex items-center justify-between gap-2 text-xs">
+                    <div>
+                      <div className="font-bold text-[#0B0D12] inline-flex items-center gap-1.5">
+                        {lp.symbol0} / {lp.symbol1}
+                        <span className="px-1.5 py-0.5 rounded-full bg-[#F3F4F6] text-[10px] font-mono text-[#525866]">
+                          {(lp.fee / 10000).toFixed(lp.fee < 1000 ? 2 : 1).replace(/\.0$/, "")}%
+                        </span>
+                      </div>
+                      <div className="text-[11px] font-mono text-[#6B7280]">
+                        NFT #{lp.tokenId.toString()} · {lp.isFull ? "Full Range" : `${lp.tickLower} → ${lp.tickUpper}`}
+                      </div>
+                    </div>
+                    <Link
+                      to="/pools"
+                      className="px-2.5 py-1 rounded-full bg-[#F3F4F6] hover:bg-[#E5E7EB] text-[11px] font-semibold text-[#0B0D12] shrink-0"
+                    >
+                      Claim / Edit
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* Tab Content */}
       {tab === "created" && (
