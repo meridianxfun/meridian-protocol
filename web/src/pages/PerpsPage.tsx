@@ -141,8 +141,27 @@ function formatSigPrice(px: number): string {
 }
 
 function CoinBadge({ coin, size = "md" }: { coin: string; size?: "sm" | "md" }) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [coin]);
+
   const grad = COIN_COLORS[coin] || "from-emerald-400 to-teal-600";
   const dim = size === "sm" ? "w-5 h-5 text-[9px]" : "w-8 h-8 text-xs";
+
+  if (!failed) {
+    return (
+      <img
+        src={`https://app.hyperliquid.xyz/coins/${encodeURIComponent(coin)}.svg`}
+        alt={`${coin} logo`}
+        onError={() => setFailed(true)}
+        className={`${dim} rounded-full object-cover shrink-0 bg-white/10 ring-1 ring-white/15`}
+        loading="lazy"
+        decoding="async"
+      />
+    );
+  }
+
   return (
     <span
       className={`${dim} rounded-full bg-gradient-to-br ${grad} text-white font-mono font-extrabold inline-flex items-center justify-center shrink-0 shadow-xs`}
