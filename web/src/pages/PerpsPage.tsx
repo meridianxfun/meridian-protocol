@@ -447,8 +447,9 @@ export function PerpsPage() {
       return;
     }
     try {
-      const [stateRes, ordersRes, fillsRes, builderRes] = await Promise.all([
+      const [stateRes, spotStateRes, ordersRes, fillsRes, builderRes] = await Promise.all([
         hlInfo<any>({ type: "clearinghouseState", user: address }).catch(() => null),
+        hlInfo<any>({ type: "spotClearinghouseState", user: address }).catch(() => null),
         hlInfo<any[]>({ type: "openOrders", user: address }).catch(() => []),
         hlInfo<any[]>({ type: "userFills", user: address }).catch(() => []),
         hlInfo<number>({
@@ -458,10 +459,14 @@ export function PerpsPage() {
         }).catch(() => 0),
       ]);
 
-      if (stateRes?.marginSummary) {
-        setAccountEquity(Number(stateRes.marginSummary.accountValue || 0));
-        setWithdrawable(Number(stateRes.withdrawable || 0));
-      }
+      const perpEq = Number(stateRes?.marginSummary?.accountValue || 0);
+      const perpWithdrawable = Number(stateRes?.withdrawable || 0);
+      const spotUsdcRow = (spotStateRes?.balances || []).find((b: any) => b?.coin === "USDC");
+      const spotUsdcTotal = Number(spotUsdcRow?.total || 0);
+      const spotUsdcAvail = Math.max(0, spotUsdcTotal - Number(spotUsdcRow?.hold || 0));
+
+      setAccountEquity(perpEq + spotUsdcTotal);
+      setWithdrawable(perpWithdrawable + spotUsdcAvail);
       if (Array.isArray(stateRes?.assetPositions)) {
         const parsedPos: OpenPosition[] = stateRes.assetPositions
           .map((ap: any) => ap?.position)
@@ -514,12 +519,15 @@ export function PerpsPage() {
     let active = true;
     const checkBuilderBalance = async () => {
       try {
-        const res = await hlInfo<any>({
-          type: "clearinghouseState",
-          user: MERIDIAN_BUILDER_ADDR,
-        });
-        const val = Number(res?.marginSummary?.accountValue || 0);
-        if (active) setBuilderReady(val >= 100);
+        const [perpRes, spotRes] = await Promise.all([
+          hlInfo<any>({ type: "clearinghouseState", user: MERIDIAN_BUILDER_ADDR }).catch(() => null),
+          hlInfo<any>({ type: "spotClearinghouseState", user: MERIDIAN_BUILDER_ADDR }).catch(() => null),
+        ]);
+        const perpVal = Number(perpRes?.marginSummary?.accountValue || 0);
+        const spotUsdc = Number(
+          (spotRes?.balances || []).find((b: any) => b?.coin === "USDC")?.total || 0
+        );
+        if (active) setBuilderReady(perpVal + spotUsdc >= 100);
       } catch {
         if (active) setBuilderReady(false);
       }
