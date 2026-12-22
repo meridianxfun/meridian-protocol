@@ -54,6 +54,105 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const isAnalytics = location.pathname.startsWith("/analytics");
   const isFlywheel = location.pathname.startsWith("/flywheel");
   const isProfile = location.pathname.startsWith("/profile");
+  const isProHost =
+    typeof window !== "undefined" && window.location.hostname.toLowerCase().startsWith("pro.");
+  const isStandalonePro = isProHost || isTerminal;
+
+  if (isStandalonePro) {
+    return (
+      <div className="min-h-screen bg-[#070A10] text-slate-100 flex flex-col">
+        <header className="sticky top-0 z-30 w-full border-b border-white/10 bg-[#0B0E14]/95 backdrop-blur-xl">
+          <div className="max-w-[1600px] mx-auto px-3 sm:px-5 h-14 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-3 sm:gap-5 min-w-0">
+              <Link
+                to={isProHost ? "/" : "/terminal"}
+                className="flex items-center gap-2 shrink-0 hover:opacity-90 transition"
+              >
+                <span className="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center font-mono font-black text-xs text-emerald-400">
+                  M
+                </span>
+                <span className="font-mono font-extrabold tracking-tight text-sm text-white">
+                  MERIDIAN
+                </span>
+                <span className="px-1.5 py-0.5 rounded bg-emerald-500 text-[#070A10] font-mono font-black text-[10px] tracking-wider">
+                  PRO
+                </span>
+              </Link>
+
+              <nav className="hidden md:flex items-center gap-1">
+                <Link
+                  to={isProHost ? "/" : "/terminal"}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+                    isTerminal || (isProHost && isHome)
+                      ? "bg-white/12 text-white"
+                      : "text-slate-400 hover:text-white hover:bg-white/[0.05]"
+                  }`}
+                >
+                  {t("Ink Terminal", "Ink 终端")}
+                </Link>
+                <Link
+                  to="/perps"
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+                    isPerps
+                      ? "bg-white/12 text-white"
+                      : "text-slate-400 hover:text-white hover:bg-white/[0.05]"
+                  }`}
+                >
+                  {t("Perps (40×)", "永续 (40×)")}
+                </Link>
+                <a
+                  href="https://meridianx.fun/swap"
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white hover:bg-white/[0.05] transition"
+                >
+                  {t("Swap", "兑换")}
+                </a>
+                <a
+                  href="https://meridianx.fun/flywheel"
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white hover:bg-white/[0.05] transition"
+                >
+                  {t("Flywheel", "飞轮")}
+                </a>
+                <a
+                  href="https://meridianx.fun"
+                  className="px-2.5 py-1.5 rounded-lg text-xs font-semibold text-emerald-400/90 hover:text-emerald-300 hover:bg-emerald-500/10 transition"
+                >
+                  ← {t("Launchpad", "发射台")}
+                </a>
+              </nav>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/10 text-[11px] font-mono font-semibold text-slate-300">
+                <img src="/logos/ink.svg" alt="Ink" className="w-3.5 h-3.5 rounded-full" />
+                Ink
+              </span>
+              {isConnected && address ? (
+                <button
+                  type="button"
+                  onClick={() => setShowConnectModal(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/30 text-emerald-300 font-mono text-xs font-bold transition"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  {address.slice(0, 6)}…{address.slice(-4)}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowConnectModal(true)}
+                  className="px-3.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#070A10] font-semibold text-xs transition"
+                >
+                  {t("Connect", "连接钱包")}
+                </button>
+              )}
+            </div>
+          </div>
+        </header>
+
+        <main className="flex-1 w-full">{children}</main>
+        <ConnectModal />
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#FAFAF8] text-[#0B0D12] flex flex-col relative">

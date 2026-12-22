@@ -66,6 +66,9 @@ class ErrorBoundary extends React.Component<
   }
 }
 
+const isProHost =
+  typeof window !== "undefined" && window.location.hostname.toLowerCase().startsWith("pro.");
+
 export default function App() {
   return (
     <ErrorBoundary>
@@ -75,7 +78,7 @@ export default function App() {
             <Layout>
               <Suspense fallback={<PageLoader />}>
               <Routes>
-                <Route path="/" element={<HomePage />} />
+                <Route path="/" element={isProHost ? <TerminalPage /> : <HomePage />} />
                 <Route path="/tokens" element={<TokensPage />} />
                 <Route path="/tokens/:address" element={<TokenDetailPage />} />
                 <Route path="/create" element={<CreatePage />} />

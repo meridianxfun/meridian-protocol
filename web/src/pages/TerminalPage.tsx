@@ -656,9 +656,9 @@ export function TerminalPage() {
   const mrdnToken = mergedTokens.find((x) => x.symbol.toUpperCase() === "MRDN");
 
   return (
-    <div className="max-w-[1440px] mx-auto px-3 sm:px-5 py-4 sm:py-5 space-y-3.5">
+    <div className="max-w-[1600px] mx-auto px-2 sm:px-4 py-3 space-y-3">
       {/* Unified Obsidian Pro Terminal Shell */}
-      <div className="rounded-3xl overflow-hidden bg-[#0B0E14] text-slate-100 border border-white/10 shadow-[0_24px_70px_-24px_rgba(0,0,0,0.65)]">
+      <div className="rounded-2xl overflow-hidden bg-[#0B0E14] text-slate-100 border border-white/10 shadow-[0_24px_70px_-24px_rgba(0,0,0,0.65)]">
         {/* Top Command Bar */}
         <div className="px-4 sm:px-5 py-3.5 bg-gradient-to-r from-[#0F141D] via-[#0B0E14] to-[#0E1619] border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
           {/* Left: Brand + View Switcher + Filter Pills */}
