@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { parseEther } from "viem";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { formatEther, formatUnits, parseAbi, parseEther } from "viem";
 import {
-  Activity,
   ArrowUpDown,
   Check,
   Copy,
@@ -11,10 +10,13 @@ import {
   LayoutGrid,
   RefreshCw,
   Search,
+  ShieldCheck,
   Sparkles,
   Star,
   Table2,
   TrendingUp,
+  User,
+  Wallet,
   Zap,
 } from "lucide-react";
 import { useLaunchpadData } from "../hooks/useLaunchpadData";
@@ -26,10 +28,17 @@ const HL_INFO_URL = "https://api.hyperliquid.xyz/info";
 const SWAP_ROUTER_02 = "0x177778F19E89dD1012BdBe603F144088A95C4B53" as const;
 const QUOTER_V2 = "0x96b572D2d880cf2Fa2563651BD23ADE6f5516652" as const;
 const WETH_INK = "0x4200000000000000000000000000000000000006" as const;
+const MRDN_TOKEN = "0xe7d95AF2A587407fCEfc732c8755c3A693bf37E6" as const;
+const STAKING_ADDR = "0xc2842f9e1a65c846cdb362d55fdb2e65a100577a" as const;
 const WATCHLIST_KEY = "meridian-watchlist-v1";
 
+const PROFILE_ABI = parseAbi([
+  "function balanceOf(address) view returns (uint256)",
+  "function userInfo(address) view returns (uint256 amount, uint256 rewardDebt, uint256 pendingRewards)",
+]);
+
 type Timeframe = "m5" | "h1" | "h6" | "h24";
-type ViewMode = "discover" | "pulse";
+type ViewMode = "discover" | "pulse" | "profile";
 type FilterTab = "all" | "meridian" | "new" | "trending" | "watchlist";
 type SortField = "vol" | "mcap" | "liq" | "txns" | "age" | "chg";
 
@@ -135,15 +144,37 @@ function Sparkline({ points, positive }: { points: number[]; positive: boolean }
   );
 }
 
+const SYMBOL_LOGO_MAP: Record<string, string> = {
+  WETH: "https://app.hyperliquid.xyz/coins/ETH.svg",
+  ETH: "https://app.hyperliquid.xyz/coins/ETH.svg",
+  KBTC: "https://app.hyperliquid.xyz/coins/BTC.svg",
+  WBTC: "https://app.hyperliquid.xyz/coins/BTC.svg",
+  BTC: "https://app.hyperliquid.xyz/coins/BTC.svg",
+  SOL: "https://app.hyperliquid.xyz/coins/SOL.svg",
+  HYPE: "https://app.hyperliquid.xyz/coins/HYPE.svg",
+  USDC: "https://app.hyperliquid.xyz/coins/USDC.svg",
+  ARB: "https://app.hyperliquid.xyz/coins/ARB.svg",
+  SUI: "https://app.hyperliquid.xyz/coins/SUI.svg",
+  DOGE: "https://app.hyperliquid.xyz/coins/DOGE.svg",
+  XRP: "https://app.hyperliquid.xyz/coins/XRP.svg",
+  PEPE: "https://app.hyperliquid.xyz/coins/PEPE.svg",
+  LINK: "https://app.hyperliquid.xyz/coins/LINK.svg",
+  AVAX: "https://app.hyperliquid.xyz/coins/AVAX.svg",
+};
+
 function TokenAvatar({ symbol, imageUrl, isMeridian }: { symbol: string; imageUrl?: string; isMeridian: boolean }) {
-  const [failed, setFailed] = useState(false);
+  const [step, setStep] = useState(0);
+  const symKey = symbol.toUpperCase().replace(/^\$/, "");
+  const candidates = [imageUrl, SYMBOL_LOGO_MAP[symKey]].filter(Boolean) as string[];
+  const src = candidates[step];
+
   return (
     <div className="relative shrink-0">
-      {imageUrl && !failed ? (
+      {src ? (
         <img
-          src={imageUrl}
+          src={src}
           alt={symbol}
-          onError={() => setFailed(true)}
+          onError={() => setStep((s) => s + 1)}
           className="w-9 h-9 rounded-xl object-cover bg-white/10 ring-1 ring-white/15"
           loading="lazy"
         />
@@ -226,8 +257,76 @@ export function TerminalPage() {
   const { address, isConnected, walletClient, publicClient, chainId, selectedChainId, switchChain, setShowConnectModal } = useWallet();
   const { t } = useLanguage();
   const navigate = useNavigate();
+  const location = useLocation();
 
-  const [viewMode, setViewMode] = useState<ViewMode>("discover");
+  const [viewMode, setViewMode] = useState<ViewMode>(() =>
+    location.search.includes("tab=profile") ? "profile" : "discover"
+  );
+  const [profileStats, setProfileStats] = useState<{
+    ethBal: number;
+    mrdnBal: number;
+    mrdnStaked: number;
+    hlEquity: number;
+    hlPositions: number;
+  }>({ ethBal: 0, mrdnBal: 0, mrdnStaked: 0, hlEquity: 0, hlPositions: 0 });
+
+  useEffect(() => {
+    if (location.search.includes("tab=profile")) {
+      setViewMode("profile");
+    } else if (viewMode === "profile") {
+      setViewMode("discover");
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.search]);
+
+  useEffect(() => {
+    if (!address) {
+      setProfileStats({ ethBal: 0, mrdnBal: 0, mrdnStaked: 0, hlEquity: 0, hlPositions: 0 });
+      return;
+    }
+    let active = true;
+    const loadProfile = async () => {
+      try {
+        const [ethRaw, mrdnRaw, stakeInfo, hlPerp, hlSpot] = await Promise.all([
+          publicClient.getBalance({ address }).catch(() => 0n),
+          publicClient.readContract({ address: MRDN_TOKEN, abi: PROFILE_ABI, functionName: "balanceOf", args: [address] }).catch(() => 0n),
+          publicClient.readContract({ address: STAKING_ADDR, abi: PROFILE_ABI, functionName: "userInfo", args: [address] }).catch(() => [0n, 0n, 0n] as const),
+          fetch(HL_INFO_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ type: "clearinghouseState", user: address }),
+          }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+          fetch(HL_INFO_URL, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ type: "spotClearinghouseState", user: address }),
+          }).then((r) => (r.ok ? r.json() : null)).catch(() => null),
+        ]);
+        const perpVal = Number(hlPerp?.marginSummary?.accountValue || 0);
+        const spotUsdc = Number((hlSpot?.balances || []).find((b: any) => b?.coin === "USDC")?.total || 0);
+        const openPos = Array.isArray(hlPerp?.assetPositions)
+          ? hlPerp.assetPositions.filter((p: any) => Number(p?.position?.szi || 0) !== 0).length
+          : 0;
+        if (active) {
+          setProfileStats({
+            ethBal: Number(formatEther(ethRaw)),
+            mrdnBal: Number(formatUnits(mrdnRaw as bigint, 18)),
+            mrdnStaked: Number(formatUnits((stakeInfo as any)?.[0] || 0n, 18)),
+            hlEquity: perpVal + spotUsdc,
+            hlPositions: openPos,
+          });
+        }
+      } catch {
+        // ignore
+      }
+    };
+    loadProfile();
+    const id = window.setInterval(loadProfile, 15_000);
+    return () => {
+      active = false;
+      window.clearInterval(id);
+    };
+  }, [address, publicClient]);
   const [filterTab, setFilterTab] = useState<FilterTab>("all");
   const [tf, setTf] = useState<Timeframe>("h24");
   const [sortField, setSortField] = useState<SortField>("vol");
@@ -659,20 +758,17 @@ export function TerminalPage() {
     <div className="max-w-[1600px] mx-auto px-2 sm:px-4 py-3 space-y-3">
       {/* Unified Obsidian Pro Terminal Shell */}
       <div className="rounded-2xl overflow-hidden bg-[#0B0E14] text-slate-100 border border-white/10 shadow-[0_24px_70px_-24px_rgba(0,0,0,0.65)]">
-        {/* Top Command Bar */}
-        <div className="px-4 sm:px-5 py-3.5 bg-gradient-to-r from-[#0F141D] via-[#0B0E14] to-[#0E1619] border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
-          {/* Left: Brand + View Switcher + Filter Pills */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[11px] font-mono font-bold">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-              INK TERMINAL
-            </span>
-
+        {/* Top Command Bar — Row 1 (Clean Mode Tabs + Q.Buy + Search) */}
+        <div className="px-4 sm:px-5 py-3 bg-gradient-to-r from-[#0F141D] via-[#0B0E14] to-[#0E1619] border-b border-white/10 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
             <div className="flex items-center bg-white/[0.04] p-0.5 rounded-xl border border-white/10">
               <button
                 type="button"
-                onClick={() => setViewMode("discover")}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
+                onClick={() => {
+                  setViewMode("discover");
+                  if (location.search) navigate(location.pathname, { replace: true });
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
                   viewMode === "discover"
                     ? "bg-emerald-500 text-[#0B0E14]"
                     : "text-slate-400 hover:text-white"
@@ -683,8 +779,11 @@ export function TerminalPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setViewMode("pulse")}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold transition ${
+                onClick={() => {
+                  setViewMode("pulse");
+                  if (location.search) navigate(location.pathname, { replace: true });
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
                   viewMode === "pulse"
                     ? "bg-emerald-500 text-[#0B0E14]"
                     : "text-slate-400 hover:text-white"
@@ -693,62 +792,26 @@ export function TerminalPage() {
                 <LayoutGrid className="w-3.5 h-3.5" />
                 {t("Pulse", "脉冲")}
               </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setViewMode("profile");
+                  navigate(`${location.pathname}?tab=profile`, { replace: true });
+                }}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition ${
+                  viewMode === "profile"
+                    ? "bg-emerald-500 text-[#0B0E14]"
+                    : "text-slate-400 hover:text-white"
+                }`}
+              >
+                <User className="w-3.5 h-3.5" />
+                {t("Profile", "资产")}
+              </button>
             </div>
-
-            {viewMode === "discover" && (
-              <div className="flex flex-wrap items-center gap-1">
-                {(
-                  [
-                    ["all", `${t("All Ink", "全网")} (${mergedTokens.length})`],
-                    ["meridian", "MERIDIAN"],
-                    ["trending", t("Trending", "热门")],
-                    ["new", t("New Pairs", "新池")],
-                    ["watchlist", `★ (${watchlist.length})`],
-                  ] as const
-                ).map(([key, label]) => (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setFilterTab(key)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition border ${
-                      filterTab === key
-                        ? "bg-white/12 text-white border-white/20"
-                        : "bg-transparent text-slate-400 border-transparent hover:text-white hover:bg-white/[0.04]"
-                    }`}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            )}
           </div>
 
-          {/* Right: Timeframe + Quick-Buy + Search */}
           <div className="flex flex-wrap items-center gap-2">
-            {/* Timeframe */}
-            <div className="flex items-center bg-white/[0.04] p-0.5 rounded-xl border border-white/10">
-              {(
-                [
-                  ["m5", "5m"],
-                  ["h1", "1h"],
-                  ["h6", "6h"],
-                  ["h24", "24h"],
-                ] as const
-              ).map(([k, lbl]) => (
-                <button
-                  key={k}
-                  type="button"
-                  onClick={() => setTf(k)}
-                  className={`px-2 py-1 rounded-lg text-[11px] font-mono font-semibold transition ${
-                    tf === k ? "bg-emerald-500/20 text-emerald-300" : "text-slate-400 hover:text-white"
-                  }`}
-                >
-                  {lbl}
-                </button>
-              ))}
-            </div>
-
-            {/* Global Quick-Buy Input (BasedBot Signature) */}
+            {/* Global Quick-Buy Input */}
             <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-emerald-500/10 border border-emerald-400/30">
               <Zap className="w-3.5 h-3.5 text-emerald-400" />
               <span className="text-[10px] font-mono font-bold text-emerald-300 uppercase">Q.Buy</span>
@@ -758,10 +821,10 @@ export function TerminalPage() {
                 min="0.001"
                 value={quickBuyEth}
                 onChange={(e) => setQuickBuyEth(e.target.value)}
-                className="w-14 bg-transparent text-xs font-mono font-bold text-white outline-none text-right"
+                className="w-12 bg-transparent text-xs font-mono font-bold text-white outline-none text-right"
               />
-              <span className="text-[10px] font-mono text-slate-400">ETH</span>
-              <div className="hidden md:flex items-center gap-0.5 pl-1 border-l border-white/10">
+              <img src="https://app.hyperliquid.xyz/coins/ETH.svg" alt="ETH" className="w-3.5 h-3.5 rounded-full" />
+              <div className="hidden sm:flex items-center gap-0.5 pl-1 border-l border-white/10">
                 {["0.01", "0.05", "0.1"].map((preset) => (
                   <button
                     key={preset}
@@ -787,7 +850,7 @@ export function TerminalPage() {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder={t("Search ticker or 0x...", "搜索代币或合约...")}
-                className="w-40 sm:w-48 pl-8 pr-3 py-1.5 rounded-xl bg-white/[0.05] border border-white/10 text-xs text-white placeholder:text-slate-500 outline-none focus:border-emerald-400"
+                className="w-40 sm:w-52 pl-8 pr-3 py-1.5 rounded-xl bg-white/[0.05] border border-white/10 text-xs text-white placeholder:text-slate-500 outline-none focus:border-emerald-400"
               />
             </div>
 
@@ -801,6 +864,58 @@ export function TerminalPage() {
             </button>
           </div>
         </div>
+
+        {/* Row 2: Filter Pills + Timeframe (Discover only — super tidy) */}
+        {viewMode === "discover" && (
+          <div className="px-4 sm:px-5 py-2 bg-[#090C12] border-b border-white/[0.07] flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1">
+              {(
+                [
+                  ["all", `${t("All Ink", "全网")} (${mergedTokens.length})`],
+                  ["meridian", "MERIDIAN"],
+                  ["trending", t("Trending", "热门")],
+                  ["new", t("New Pairs", "新池")],
+                  ["watchlist", `★ Watchlist (${watchlist.length})`],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setFilterTab(key)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition border ${
+                    filterTab === key
+                      ? "bg-white/12 text-white border-white/20"
+                      : "bg-transparent text-slate-400 border-transparent hover:text-white hover:bg-white/[0.04]"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center bg-white/[0.04] p-0.5 rounded-lg border border-white/10">
+              {(
+                [
+                  ["m5", "5m"],
+                  ["h1", "1h"],
+                  ["h6", "6h"],
+                  ["h24", "24h"],
+                ] as const
+              ).map(([k, lbl]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setTf(k)}
+                  className={`px-2.5 py-0.5 rounded-md text-[11px] font-mono font-semibold transition ${
+                    tf === k ? "bg-emerald-500/20 text-emerald-300" : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {/* Toast feedback */}
         {toast && (
@@ -1092,49 +1207,238 @@ export function TerminalPage() {
           </div>
         )}
 
-        {/* Bottom Pro Status Dock (BasedBot Signature) */}
+        {/* VIEW 3: DARK OBSIDIAN PROFILE / PORTFOLIO */}
+        {viewMode === "profile" && (
+          <div className="p-5 sm:p-6 space-y-5">
+            {/* Trader Identity Banner */}
+            <div className="rounded-2xl bg-gradient-to-r from-[#111827] via-[#0E141E] to-[#0B1715] border border-white/10 p-5 flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center">
+                  <svg viewBox="0 0 68 68" className="w-9 h-9" fill="none">
+                    <circle cx="34" cy="34" r="19" stroke="#FFFFFF" strokeWidth="3.2" />
+                    <ellipse cx="34" cy="34" rx="8.5" ry="19" stroke="#FFFFFF" strokeWidth="2.6" />
+                    <line x1="15" y1="34" x2="53" y2="34" stroke="#FFFFFF" strokeWidth="2.4" />
+                    <circle cx="34" cy="34" r="4.2" fill="#10B981" />
+                  </svg>
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-base sm:text-lg font-bold text-white font-mono">
+                      {isConnected && address ? `${address.slice(0, 8)}…${address.slice(-6)}` : t("MERIDIAN Pro Trader", "MERIDIAN 专业交易员")}
+                    </h2>
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-mono font-bold text-emerald-300">
+                      <ShieldCheck className="w-3 h-3" />
+                      Ink Mainnet
+                    </span>
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-3 text-xs font-mono text-slate-400">
+                    {isConnected && address ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(address)}
+                          className="inline-flex items-center gap-1 hover:text-emerald-300 transition"
+                        >
+                          {copiedAddr === address ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                          {copiedAddr === address ? "Copied" : "Copy Address"}
+                        </button>
+                        <a
+                          href={`https://explorer.inkonchain.com/address/${address}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 hover:text-white transition"
+                        >
+                          Ink Explorer <ExternalLink className="w-3 h-3" />
+                        </a>
+                      </>
+                    ) : (
+                      <span>{t("Connect your wallet to track live Ink spot, $MRDN staking & Hyperliquid Perps balances.", "连接钱包查看 Ink 现货、$MRDN 质押与永续合约资产。")}</span>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {!isConnected ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowConnectModal(true)}
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#070A10] text-xs font-bold transition"
+                  >
+                    <Wallet className="w-4 h-4" />
+                    {t("Connect Wallet", "连接钱包")}
+                  </button>
+                ) : (
+                  <>
+                    <a
+                      href="https://meridianx.fun/profile"
+                      className="px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-white transition"
+                    >
+                      {t("Full Share Card ↗", "完整资产卡 ↗")}
+                    </a>
+                    <Link
+                      to="/perps"
+                      className="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#070A10] text-xs font-bold transition"
+                    >
+                      {t("Trade Perps (40×)", "永续交易 (40×)")}
+                    </Link>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* 4 Live On-Chain Portfolio KPI Cards */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-4 space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
+                  <span>INK ETH BALANCE</span>
+                  <img src="https://app.hyperliquid.xyz/coins/ETH.svg" alt="ETH" className="w-5 h-5 rounded-full" />
+                </div>
+                <div className="text-xl font-mono font-bold text-white">
+                  {profileStats.ethBal.toFixed(4)} ETH
+                </div>
+                <div className="text-xs font-mono text-emerald-400">
+                  ≈ {fmtUsd(profileStats.ethBal * (dockPrices.eth || 0))}
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-4 space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
+                  <span>$MRDN WALLET</span>
+                  <span className="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold text-[10px] flex items-center justify-center">M</span>
+                </div>
+                <div className="text-xl font-mono font-bold text-white">
+                  {profileStats.mrdnBal >= 1e6
+                    ? `${(profileStats.mrdnBal / 1e6).toFixed(2)}M`
+                    : profileStats.mrdnBal.toLocaleString("en-US", { maximumFractionDigits: 0 })}
+                </div>
+                <div className="text-xs font-mono text-slate-400">
+                  ≈ {fmtUsd(profileStats.mrdnBal * (mrdnToken?.priceUsd || 0))}
+                </div>
+              </div>
+
+              <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-4 space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
+                  <span>STAKED $MRDN (3× S1)</span>
+                  <Flame className="w-4 h-4 text-emerald-400" />
+                </div>
+                <div className="text-xl font-mono font-bold text-emerald-400">
+                  {profileStats.mrdnStaked >= 1e6
+                    ? `${(profileStats.mrdnStaked / 1e6).toFixed(2)}M`
+                    : profileStats.mrdnStaked.toLocaleString("en-US", { maximumFractionDigits: 0 })}
+                </div>
+                <a href="https://meridianx.fun/stake" className="text-xs font-mono text-slate-300 hover:text-emerald-300 inline-flex items-center gap-1">
+                  Manage Staking →
+                </a>
+              </div>
+
+              <div className="rounded-2xl bg-white/[0.03] border border-white/10 p-4 space-y-2">
+                <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
+                  <span>HYPERLIQUID PERPS</span>
+                  <img src="https://app.hyperliquid.xyz/coins/HYPE.svg" alt="HYPE" className="w-5 h-5 rounded-full" />
+                </div>
+                <div className="text-xl font-mono font-bold text-white">
+                  ${profileStats.hlEquity.toFixed(2)}
+                </div>
+                <div className="text-xs font-mono text-slate-400">
+                  {profileStats.hlPositions} open position{profileStats.hlPositions === 1 ? "" : "s"} · Unified USDC
+                </div>
+              </div>
+            </div>
+
+            {/* Watchlist Quick-Trade Grid */}
+            <div className="rounded-2xl bg-white/[0.02] border border-white/10 overflow-hidden">
+              <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between">
+                <div className="flex items-center gap-2 text-xs font-bold text-white">
+                  <Star className="w-3.5 h-3.5 text-amber-400" fill="currentColor" />
+                  {t("My Watchlist & Quick-Trade", "我的自选与极速交易")}
+                </div>
+                <span className="text-[11px] font-mono text-slate-400">{watchlist.length} starred</span>
+              </div>
+              {watchlist.length === 0 ? (
+                <div className="p-6 text-center text-xs font-mono text-slate-400">
+                  {t("Star any Ink token in Discover to pin it to your Pro Profile.", "在发现页点击星标即可将代币固定到个人资产页。")}
+                </div>
+              ) : (
+                <div className="divide-y divide-white/[0.05]">
+                  {mergedTokens
+                    .filter((x) => watchlist.includes(x.address.toLowerCase()))
+                    .map((tk) => (
+                      <div key={tk.id} className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-white/[0.03]">
+                        <div className="flex items-center gap-3">
+                          <TokenAvatar symbol={tk.symbol} imageUrl={tk.imageUrl} isMeridian={tk.isMeridian} />
+                          <div>
+                            <div className="text-xs font-bold text-white">{tk.symbol} <span className="text-slate-400 font-normal">{tk.name}</span></div>
+                            <div className="text-[11px] font-mono text-slate-400">MC {fmtUsd(tk.mcapUsd)} · 24h Vol {fmtUsd(tk.vol.h24)}</div>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleQuickBuy(tk)}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#070A10] font-mono font-bold text-[11px] transition"
+                        >
+                          <Zap className="w-3.5 h-3.5" />
+                          Buy {quickBuyEth}
+                        </button>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Bottom Pro Status Dock (Official Coin Logos) */}
         <div className="px-4 sm:px-5 py-2.5 bg-[#080B10] border-t border-white/10 flex flex-wrap items-center justify-between gap-3 text-[11px] font-mono">
           <div className="flex flex-wrap items-center gap-3 text-slate-400">
             <span className="inline-flex items-center gap-1.5 text-emerald-400 font-semibold">
-              <Activity className="w-3.5 h-3.5" />
+              <img src="/logos/ink.svg" alt="Ink" className="w-3.5 h-3.5 rounded-full" />
               Ink Mainnet · {mergedTokens.length} Live Pairs
             </span>
             <Link to="/perps" className="hover:text-white transition">
               Perps Terminal →
             </Link>
-            <Link to="/flywheel" className="hover:text-white transition">
+            <a href="https://meridianx.fun/flywheel" className="hover:text-white transition">
               Flywheel →
-            </Link>
-            <Link to="/analytics" className="hover:text-white transition">
+            </a>
+            <a href="https://meridianx.fun/analytics" className="hover:text-white transition">
               Analytics →
-            </Link>
+            </a>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-slate-300">
+          <div className="flex flex-wrap items-center gap-3.5 text-slate-300">
             {dockPrices.eth > 0 && (
-              <span>
-                ETH <b className="text-white">${dockPrices.eth.toLocaleString("en-US", { maximumFractionDigits: 1 })}</b>
+              <span className="inline-flex items-center gap-1">
+                <img src="https://app.hyperliquid.xyz/coins/ETH.svg" alt="ETH" className="w-3.5 h-3.5 rounded-full" />
+                <b className="text-white">${dockPrices.eth.toLocaleString("en-US", { maximumFractionDigits: 1 })}</b>
               </span>
             )}
             {dockPrices.btc > 0 && (
-              <span>
-                BTC <b className="text-white">${dockPrices.btc.toLocaleString("en-US", { maximumFractionDigits: 0 })}</b>
+              <span className="inline-flex items-center gap-1">
+                <img src="https://app.hyperliquid.xyz/coins/BTC.svg" alt="BTC" className="w-3.5 h-3.5 rounded-full" />
+                <b className="text-white">${dockPrices.btc.toLocaleString("en-US", { maximumFractionDigits: 0 })}</b>
               </span>
             )}
             {dockPrices.sol > 0 && (
-              <span>
-                SOL <b className="text-white">${dockPrices.sol.toFixed(2)}</b>
+              <span className="inline-flex items-center gap-1">
+                <img src="https://app.hyperliquid.xyz/coins/SOL.svg" alt="SOL" className="w-3.5 h-3.5 rounded-full" />
+                <b className="text-white">${dockPrices.sol.toFixed(2)}</b>
               </span>
             )}
             {dockPrices.hype > 0 && (
-              <span>
-                HYPE <b className="text-emerald-400">${dockPrices.hype.toFixed(2)}</b>
+              <span className="inline-flex items-center gap-1">
+                <img src="https://app.hyperliquid.xyz/coins/HYPE.svg" alt="HYPE" className="w-3.5 h-3.5 rounded-full" />
+                <b className="text-emerald-400">${dockPrices.hype.toFixed(2)}</b>
               </span>
             )}
             {mrdnToken && (
-              <Link to={`/tokens/${mrdnToken.address}`} className="text-emerald-400 hover:underline">
+              <a
+                href={`https://meridianx.fun/tokens/${mrdnToken.address}`}
+                className="inline-flex items-center gap-1 text-emerald-400 hover:underline"
+              >
+                <span className="w-3.5 h-3.5 rounded-full bg-emerald-500 text-[#070A10] text-[8px] font-black flex items-center justify-center">M</span>
                 $MRDN <b>{fmtUsd(mrdnToken.mcapUsd)}</b>
-              </Link>
+              </a>
             )}
           </div>
         </div>

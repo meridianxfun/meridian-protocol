@@ -59,6 +59,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const isStandalonePro = isProHost || isTerminal;
 
   if (isStandalonePro) {
+    const isProfileTab = location.search.includes("tab=profile");
     return (
       <div className="min-h-screen bg-[#070A10] text-slate-100 flex flex-col">
         <header className="sticky top-0 z-30 w-full border-b border-white/10 bg-[#0B0E14]/95 backdrop-blur-xl">
@@ -66,11 +67,19 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <div className="flex items-center gap-3 sm:gap-5 min-w-0">
               <Link
                 to={isProHost ? "/" : "/terminal"}
-                className="flex items-center gap-2 shrink-0 hover:opacity-90 transition"
+                className="flex items-center gap-2 shrink-0 hover:opacity-90 transition group"
               >
-                <span className="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center font-mono font-black text-xs text-emerald-400">
-                  M
-                </span>
+                <svg
+                  viewBox="0 0 68 68"
+                  className="w-7 h-7 shrink-0 transition-transform duration-300 group-hover:scale-105"
+                  fill="none"
+                >
+                  <rect width="68" height="68" rx="18" fill="#111622" stroke="rgba(16,185,129,0.45)" strokeWidth="2.5" />
+                  <circle cx="34" cy="34" r="19" stroke="#FFFFFF" strokeWidth="3.2" />
+                  <ellipse cx="34" cy="34" rx="8.5" ry="19" stroke="#FFFFFF" strokeWidth="2.6" />
+                  <line x1="15" y1="34" x2="53" y2="34" stroke="#FFFFFF" strokeWidth="2.4" />
+                  <circle cx="34" cy="34" r="4" fill="#10B981" />
+                </svg>
                 <span className="font-mono font-extrabold tracking-tight text-sm text-white">
                   MERIDIAN
                 </span>
@@ -83,7 +92,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <Link
                   to={isProHost ? "/" : "/terminal"}
                   className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${
-                    isTerminal || (isProHost && isHome)
+                    (isTerminal || (isProHost && isHome)) && !isProfileTab
                       ? "bg-white/12 text-white"
                       : "text-slate-400 hover:text-white hover:bg-white/[0.05]"
                   }`}
@@ -99,6 +108,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   }`}
                 >
                   {t("Perps (40×)", "永续 (40×)")}
+                </Link>
+                <Link
+                  to={isProHost ? "/?tab=profile" : "/terminal?tab=profile"}
+                  className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition ${
+                    isProfileTab
+                      ? "bg-white/12 text-white"
+                      : "text-slate-400 hover:text-white hover:bg-white/[0.05]"
+                  }`}
+                >
+                  {t("Profile", "资产")}
                 </Link>
                 <a
                   href="https://meridianx.fun/swap"
@@ -126,6 +145,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <img src="/logos/ink.svg" alt="Ink" className="w-3.5 h-3.5 rounded-full" />
                 Ink
               </span>
+              <Link
+                to={isProHost ? "/?tab=profile" : "/terminal?tab=profile"}
+                title={t("Portfolio & Profile", "我的资产")}
+                className={`p-1.5 rounded-lg border transition ${
+                  isProfileTab
+                    ? "bg-emerald-500/20 border-emerald-400/40 text-emerald-300"
+                    : "bg-white/[0.05] border-white/10 text-slate-300 hover:text-white hover:bg-white/[0.1]"
+                }`}
+              >
+                <User className="w-4 h-4" />
+              </Link>
               {isConnected && address ? (
                 <button
                   type="button"
