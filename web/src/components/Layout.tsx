@@ -48,6 +48,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const isStake = location.pathname.startsWith("/stake");
   const isBurn = location.pathname.startsWith("/burn");
   const isLeaderboard = location.pathname.startsWith("/leaderboard");
+  const isAnalytics = location.pathname.startsWith("/analytics");
   const isProfile = location.pathname.startsWith("/profile");
 
   return (
@@ -136,7 +137,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   type="button"
                   onClick={() => setMoreMenuOpen((v) => !v)}
                   className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
-                    isTools || isBurn || isLeaderboard
+                    isTools || isBurn || isLeaderboard || isAnalytics
                       ? "bg-[#0B0D12] text-white"
                       : "text-[#525866] hover:text-[#0B0D12] hover:bg-black/[0.04]"
                   }`}
@@ -152,6 +153,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     />
                     <div className="absolute left-0 mt-2 w-48 rounded-2xl bg-white border border-[#E2E4EA] shadow-xl py-1.5 z-50">
                       {[
+                        { to: "/analytics", label: t("Protocol Analytics", "协议数据看板"), sub: t("TVL, Revenue & Supply", "TVL · 收入 · 通缩"), active: isAnalytics },
                         { to: "/bridge", label: t("All-Chain Bridge", "全链跨链桥"), sub: t("16+ chains ↔ Ink", "16+ 公链 ↔ Ink"), active: location.pathname.startsWith("/bridge") },
                         { to: "/tools", label: t("On-Chain Tools", "链上工具箱"), sub: t("Wrap, Burn, Airdrop", "封装 · 销毁 · 空投"), active: isTools },
                         { to: "/burn", label: t("Burn Dashboard", "销毁看板"), sub: t("$MRDN supply burn", "$MRDN 永久销毁"), active: isBurn },
@@ -424,6 +426,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   { label: t("MeridianX Vaults", "MeridianX 杠杆金库"), to: "/deepx" },
                   { label: t("Stake $MRDN", "质押 $MRDN"), to: "/stake" },
                   { label: t("Buyback & Burn", "回购与销毁"), to: "/burn" },
+                  { label: t("Protocol Analytics", "协议数据看板"), to: "/analytics" },
                   { label: t("Points & Leaderboard", "积分与排行榜"), to: "/leaderboard" },
                   { label: t("Launch", "发射代币"), to: "/create" },
                   { label: t("Profile", "我的资产"), to: "/profile" },

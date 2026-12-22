@@ -17,6 +17,7 @@ const BurnPage = lazy(() => import("./pages/BurnPage").then((m) => ({ default: m
 const LeaderboardPage = lazy(() => import("./pages/LeaderboardPage").then((m) => ({ default: m.LeaderboardPage })));
 const PoolsPage = lazy(() => import("./pages/PoolsPage").then((m) => ({ default: m.PoolsPage })));
 const ToolsPage = lazy(() => import("./pages/ToolsPage").then((m) => ({ default: m.ToolsPage })));
+const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage").then((m) => ({ default: m.AnalyticsPage })));
 
 function PageLoader() {
   return (
@@ -83,6 +84,7 @@ export default function App() {
                 <Route path="/stake" element={<StakePage />} />
                 <Route path="/burn" element={<BurnPage />} />
                 <Route path="/leaderboard" element={<LeaderboardPage />} />
+                <Route path="/analytics" element={<AnalyticsPage />} />
                 <Route path="/profile" element={<ProfilePage />} />
                 <Route path="/docs" element={<DocsPage />} />
                 <Route path="/docs/:slug" element={<DocsPage />} />
