@@ -241,8 +241,8 @@ export function FlywheelPage() {
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-10">
       {/* Editorial Hero (Volta-inspired Swiss Layout) */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-        <div className="lg:col-span-7 space-y-4">
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+        <div className="lg:col-span-6 space-y-4">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             {t("Ink Mainnet · 100% On-Chain Flywheel", "Ink 主网 · 100% 链上飞轮")}
@@ -286,58 +286,42 @@ export function FlywheelPage() {
           </div>
         </div>
 
-        {/* Architectural Kinetic Flywheel SVG Graphic */}
-        <div className="lg:col-span-5 flex items-center justify-center">
-          <div className="relative w-full max-w-[340px] aspect-[4/3] rounded-3xl bg-white border border-[#E6E7EC] p-5 flex items-center justify-center overflow-hidden shadow-xs">
+        {/* Engraved Architectural Kinetic Flywheel Artwork */}
+        <div className="lg:col-span-6">
+          <div className="relative w-full aspect-[16/11] rounded-3xl bg-[#FDFBF5] border border-[#E6E7EC] overflow-hidden shadow-sm group">
+            <img
+              src="/flywheel-hero.webp"
+              alt="MERIDIAN Engraved Kinetic Flywheel"
+              className="w-full h-full object-cover object-[76%_50%] scale-[1.12] transition-transform duration-700 ease-out group-hover:scale-[1.16]"
+              loading="eager"
+              decoding="async"
+            />
+            {/* Soft editorial vignette & emerald energy shimmer */}
             <div
               aria-hidden
-              className="absolute inset-0 opacity-60"
+              className="pointer-events-none absolute inset-0"
               style={{
                 background:
-                  "radial-gradient(circle at 60% 35%, rgba(16,185,129,0.16), transparent 65%)",
+                  "linear-gradient(180deg, rgba(253,251,245,0.08) 0%, rgba(253,251,245,0) 55%, rgba(11,13,18,0.18) 100%)",
               }}
             />
-            <svg viewBox="0 0 300 220" className="w-full h-full relative z-10">
-              <defs>
-                <linearGradient id="fwGrad" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stopColor="#059669" />
-                  <stop offset="100%" stopColor="#0B0D12" />
-                </linearGradient>
-              </defs>
-              {/* Subtle architectural grid */}
-              <circle cx="150" cy="110" r="84" fill="none" stroke="#E6E7EC" strokeDasharray="3 4" />
-              <circle cx="150" cy="110" r="64" fill="none" stroke="#D1FAE5" strokeWidth="10" />
-              {/* Rotating outer turbine ring */}
-              <g className="origin-[150px_110px] animate-[spin_28s_linear_infinite]">
-                <circle cx="150" cy="110" r="64" fill="none" stroke="url(#fwGrad)" strokeWidth="2.5" strokeDasharray="18 10" />
-                {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => (
-                  <rect
-                    key={deg}
-                    x="146"
-                    y="38"
-                    width="8"
-                    height="14"
-                    rx="3"
-                    fill="#059669"
-                    transform={`rotate(${deg} 150 110)`}
-                  />
-                ))}
-              </g>
-              {/* Inner gear */}
-              <circle cx="150" cy="110" r="34" fill="#0B0D12" />
-              <circle cx="150" cy="110" r="24" fill="none" stroke="#10B981" strokeWidth="1.5" strokeOpacity="0.6" />
-              <text x="150" y="107" textAnchor="middle" fill="#FFFFFF" fontSize="12" fontWeight="700" fontFamily="monospace">
-                $MRDN
-              </text>
-              <text x="150" y="122" textAnchor="middle" fill="#34D399" fontSize="9" fontWeight="600" fontFamily="monospace">
-                {totalRemovedPct.toFixed(1)}% LOCKED
-              </text>
-              {/* Flow callouts */}
-              <text x="20" y="30" fill="#6B7280" fontSize="9" fontFamily="monospace">1% V3 FEES</text>
-              <text x="218" y="30" fill="#059669" fontSize="9" fontWeight="700" fontFamily="monospace">AUTO-BURN</text>
-              <text x="18" y="202" fill="#6B7280" fontSize="9" fontFamily="monospace">80% CREATOR</text>
-              <text x="214" y="202" fill="#059669" fontSize="9" fontWeight="700" fontFamily="monospace">3× STAKERS</text>
-            </svg>
+            <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/85 backdrop-blur-md border border-[#E6E7EC] text-[10px] font-mono font-semibold text-[#0B0D12] shadow-xs">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              1% V3 FEES → BURN + 3× STAKE
+            </div>
+            <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-[#0B0D12]/82 backdrop-blur-md border border-white/15 text-white">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-[11px] font-mono font-bold text-emerald-400">
+                  $MRDN
+                </span>
+                <span className="text-[11px] font-mono text-white/90 truncate">
+                  {totalRemovedPct.toFixed(2)}% {t("out of circulation", "已退出流通")}
+                </span>
+              </div>
+              <span className="text-[10px] font-mono text-emerald-300 shrink-0">
+                {burnedPct.toFixed(1)}% {t("burn", "销毁")} · {stakedPct.toFixed(1)}% {t("stake", "质押")}
+              </span>
+            </div>
           </div>
         </div>
       </section>
