@@ -754,6 +754,76 @@ export function TerminalPage() {
 
   const mrdnToken = mergedTokens.find((x) => x.symbol.toUpperCase() === "MRDN");
 
+  const OWNER_ADDR = "0xdbd24cdedc947b820b23ac47bd7b66a81c2bf171";
+  const hasPreviewParam = useMemo(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get("preview") === "meridianv2") {
+      try {
+        sessionStorage.setItem("meridian-pro-preview", "1");
+      } catch {
+        // ignore
+      }
+      return true;
+    }
+    try {
+      return sessionStorage.getItem("meridian-pro-preview") === "1";
+    } catch {
+      return false;
+    }
+  }, [location.search]);
+
+  const isAuthorized =
+    hasPreviewParam || (isConnected && address?.toLowerCase() === OWNER_ADDR);
+
+  if (!isAuthorized) {
+    return (
+      <div className="min-h-[calc(100vh-56px)] flex items-center justify-center px-4 py-16">
+        <div className="max-w-md w-full rounded-3xl bg-[#0B0E14] border border-white/10 p-8 text-center space-y-5 shadow-[0_24px_70px_-24px_rgba(0,0,0,0.75)]">
+          <div className="mx-auto w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-400/35 flex items-center justify-center">
+            <svg viewBox="0 0 68 68" className="w-9 h-9" fill="none">
+              <circle cx="34" cy="34" r="19" stroke="#FFFFFF" strokeWidth="3.2" />
+              <ellipse cx="34" cy="34" rx="8.5" ry="19" stroke="#FFFFFF" strokeWidth="2.6" />
+              <line x1="15" y1="34" x2="53" y2="34" stroke="#FFFFFF" strokeWidth="2.4" />
+              <circle cx="34" cy="34" r="4.2" fill="#10B981" />
+            </svg>
+          </div>
+          <div className="space-y-2">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[11px] font-mono font-bold text-emerald-300">
+              <ShieldCheck className="w-3.5 h-3.5" />
+              PRIVATE BETA
+            </span>
+            <h1 className="text-2xl font-bold text-white tracking-tight">
+              MERIDIAN PRO Terminal
+            </h1>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              {t(
+                "The all-Ink Pro Trench Terminal is currently in private access. Public launch is coming soon.",
+                "Ink 专业终端目前处于内测阶段，即将向公众开放。"
+              )}
+            </p>
+          </div>
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5 pt-1">
+            <a
+              href="https://meridianx.fun"
+              className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#070A10] text-xs font-bold transition"
+            >
+              ← {t("Back to MERIDIAN", "返回 MERIDIAN")}
+            </a>
+            {!isConnected && (
+              <button
+                type="button"
+                onClick={() => setShowConnectModal(true)}
+                className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-xs font-semibold text-slate-200 transition"
+              >
+                {t("Team Sign In", "团队登录")}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-[1600px] mx-auto px-2 sm:px-4 py-3 space-y-3">
       {/* Unified Obsidian Pro Terminal Shell */}

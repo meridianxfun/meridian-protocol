@@ -226,16 +226,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 {t("Swap", "兑换")}
               </Link>
               <Link
-                to="/terminal"
-                className={`px-2.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
-                  isTerminal
-                    ? "bg-[#0B0D12] text-white"
-                    : "text-[#059669] hover:text-[#047857] hover:bg-emerald-500/10"
-                }`}
-              >
-                {t("Terminal", "终端")}
-              </Link>
-              <Link
                 to="/perps"
                 className={`px-2.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
                   isPerps
@@ -574,7 +564,6 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <nav className="flex flex-col space-y-1">
                 {[
                   { label: t("Markets", "市场"), to: "/tokens" },
-                  { label: t("Ink Terminal (Pro)", "Ink 专业终端"), to: "/terminal" },
                   { label: t("Swap", "兑换"), to: "/swap" },
                   { label: t("Perps (Hyperliquid)", "永续合约 (Perps)"), to: "/perps" },
                   { label: t("Add LP (Pools)", "添加流动性 (LP)"), to: "/pools" },
