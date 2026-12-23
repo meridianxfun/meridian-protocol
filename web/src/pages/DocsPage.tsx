@@ -657,71 +657,61 @@ const DOC_PAGES: DocPageDef[] = [
   {
     slug: "roadmap",
     group: "Start",
-    title: "Roadmap & $MRDN",
-    subtitle: "MERIDIAN's protocol milestones on Ink Mainnet — including the upcoming $MRDN ecosystem token.",
+    title: "Roadmap & MERIDIAN V2",
+    subtitle: "MERIDIAN's live milestones on Ink Mainnet and the upcoming V2 protocol, wallet, and terminal stack.",
     toc: [
-      { id: "phase-1", label: "Phase 1 · Launchpad Live" },
-      { id: "phase-2-mrdn", label: "Phase 2 · $MRDN Token" },
-      { id: "phase-3", label: "Phase 3 · Scale & Vaults" },
+      { id: "phase-1", label: "Phase 1 · V1 Suite (Live)" },
+      { id: "phase-2-v2", label: "Phase 2 · MERIDIAN V2" },
+      { id: "phase-3-wallet", label: "Phase 3 · Wallet & Scale" },
     ],
     render: () => (
       <div className="space-y-5 text-sm sm:text-[15px] leading-relaxed text-[#374151]">
-        <Callout title="Protocol Token · $MRDN">
-          <strong className="text-[#0B0D12]">$MRDN</strong> is the planned native ecosystem token for MERIDIAN on Ink
-          Mainnet — designed to align creators, traders, and liquidity participants as protocol volume scales.
+        <Callout title="Live on Ink Mainnet · 100% Open Source">
+          <strong className="text-[#0B0D12]">$MRDN</strong> (<code className="font-mono text-xs bg-[#F3F4F6] px-1.5 py-0.5 rounded text-[#0B0D12]">0xe7d9…37E6</code>) and the full MERIDIAN V1 DeFi suite are live on Ink Mainnet. All V2 upgrades are 100% backward-compatible with existing V1 pools and stakers.
         </Callout>
 
-        <SectionHeading id="phase-1">Phase 1 · Launchpad &amp; Core Protocol (Live)</SectionHeading>
+        <SectionHeading id="phase-1">Phase 1 · Core DeFi Suite &amp; $MRDN Flywheel (Live)</SectionHeading>
         <ul className="list-disc pl-5 space-y-2">
           <li>
-            <strong className="text-[#0B0D12]">Permissionless V3 Launch Studio</strong>: 1-transaction token launches
-            with $0 upfront LP, ~$4,000 opening market cap, locked LP NFTs, and instant DexScreener indexing.
+            <strong className="text-[#0B0D12]">Permissionless Uniswap V3 Launchpad</strong>: 26+ live V3 pools launched with $0 upfront LP, permanently locked LP NFTs, 80% creator fee share, and 32+ verified quote pairs (ETH, USDC, Ink-native assets, and 13 tokenized xStocks).
           </li>
           <li>
-            <strong className="text-[#0B0D12]">30 Verified Ink Pairs</strong>: 13 DEX-liquid wrapped xStocks (wNVDAx,
-            wTSLAx, wAAPLx, wSPYx, wQQQx, wMSTRx, and more) + 17 crypto anchors (ETH, USDC, QUOTRON).
+            <strong className="text-[#0B0D12]">$MRDN Staking, Burn &amp; Live Flywheel</strong>: On-chain staking (<code className="font-mono text-xs">/stake</code>), permanent burn sink (<code className="font-mono text-xs">0x0000…dEaD</code>), live flywheel dashboard (<code className="font-mono text-xs">/flywheel</code>), and real-time protocol analytics (<code className="font-mono text-xs">/analytics</code>).
           </li>
           <li>
-            <strong className="text-[#0B0D12]">Unified Swap &amp; Live Activity</strong>: Best-route Uniswap V3 &amp;
-            V4 swap interface, real-time on-chain buy/sell feed, MeridianX leveraged vaults, and Privy onboarding.
+            <strong className="text-[#0B0D12]">Full Trading Hub</strong>: Concentrated V3 LP manager (<code className="font-mono text-xs">/pools</code>), 16-chain cross-chain bridge (<code className="font-mono text-xs">/bridge</code>), leveraged xStock vaults (<code className="font-mono text-xs">/deepx</code>), on-chain tools (<code className="font-mono text-xs">/tools</code>), and the 235+ market Obsidian Perps cockpit (<code className="font-mono text-xs">/perps</code>, up to 40× leverage).
+          </li>
+          <li>
+            <strong className="text-[#0B0D12]">MERIDIAN Wallet v0.1 (Chrome MV3)</strong>: Open-source non-custodial Ink &amp; EVM browser wallet with AES-256-GCM encrypted vault, EIP-6963 dApp provider, xStocks portfolio, and native Ink V3 swaps.
           </li>
         </ul>
 
-        <SectionHeading id="phase-2-mrdn">Phase 2 · $MRDN Token &amp; Protocol Alignment (Next)</SectionHeading>
+        <SectionHeading id="phase-2-v2">Phase 2 · MERIDIAN V2 Protocol &amp; Pro Terminal (In Progress)</SectionHeading>
         <ul className="list-disc pl-5 space-y-2">
           <li>
-            <strong className="text-[#0B0D12]">$MRDN Launch on Ink Mainnet</strong>: Official deployment of{" "}
-            <code className="font-mono text-xs bg-[#F3F4F6] px-1.5 py-0.5 rounded font-semibold text-[#0B0D12]">$MRDN</code>{" "}
-            as the flagship MERIDIAN ecosystem token.
+            <strong className="text-[#0B0D12]">Uniswap V4 Dual-Engine &amp; Custom Hook (MeridianV4Hook)</strong>: Native Uniswap V4 pool launches on Ink with programmatic dynamic anti-snipe fees (10% → 1%), lower gas via Singleton PoolManager, and native ETH liquidity — while preserving all existing V3 pools.
           </li>
           <li>
-            <strong className="text-[#0B0D12]">Fee Alignment &amp; Buyback Mechanics</strong>: Protocol treasury fee
-            flows from launches and vaults aligned with long-term <strong className="text-[#0B0D12]">$MRDN</strong>{" "}
-            ecosystem growth.
+            <strong className="text-[#0B0D12]">Autonomous Buyback &amp; Burn Engine</strong>: Automated on-chain fee routing to market-buy $MRDN, stream yield to stakers, and permanently burn supply without manual sweeps.
           </li>
           <li>
-            <strong className="text-[#0B0D12]">Creator &amp; Trader Incentives</strong>: Rewards and fee-tier perks for
-            active token deployers, high-volume pools, and early Ink Mainnet users.
+            <strong className="text-[#0B0D12]">Next-Gen V3 + V4 Pools Directory</strong>: Unified all-Ink LP discovery table with 48h sparklines, Fees/Liquidity efficiency metrics, xStock filters, and 1-click liquidity management.
           </li>
           <li>
-            <strong className="text-[#0B0D12]">Pair Listing Governance</strong>: Community signaling via{" "}
-            <strong className="text-[#0B0D12]">$MRDN</strong> for adding newly liquid xStocks and Ink-native anchors.
+            <strong className="text-[#0B0D12]">MERIDIAN PRO Ink Terminal (Private Beta → Public)</strong>: Standalone Obsidian trench terminal (<code className="font-mono text-xs">pro.meridianx.fun</code>) covering all Ink DEX pools with 3-column live Pulse, 1-click ETH Quick-Buy, and unified trader portfolio.
           </li>
         </ul>
 
-        <SectionHeading id="phase-3">Phase 3 · Ecosystem Expansion (Upcoming)</SectionHeading>
+        <SectionHeading id="phase-3-wallet">Phase 3 · Private Balance, xStock Baskets &amp; Social Launches (Upcoming)</SectionHeading>
         <ul className="list-disc pl-5 space-y-2">
           <li>
-            <strong className="text-[#0B0D12]">Expanded MeridianX Vaults</strong>: Additional 2×–5× leveraged xStock
-            strategies and automated rebalancing vaults.
+            <strong className="text-[#0B0D12]">MERIDIAN Wallet Private Balance (ZK Shielded Pool)</strong>: Built-in shielded ETH, USDC &amp; $MRDN balances with relayer-backed private sends and private Ink swaps — plus Chrome Web Store release.
           </li>
           <li>
-            <strong className="text-[#0B0D12]">Creator Analytics &amp; Verified Profiles</strong>: Deep pool
-            telemetry, fee claim leaderboards, and verified creator badges.
+            <strong className="text-[#0B0D12]">One-Click xStock Baskets</strong>: Curated on-chain equity baskets (such as AI xStock Basket: wNVDAx + wMSFTx + wGOOGLx) purchasable in a single transaction.
           </li>
           <li>
-            <strong className="text-[#0B0D12]">Public API &amp; SDK</strong>: Open endpoints for bots, terminals, and
-            aggregators building on top of MERIDIAN launches.
+            <strong className="text-[#0B0D12]">Social Launches, Verified Creators &amp; Staker Tiers</strong>: Deploy pools directly via X (@Meridianfun) &amp; Telegram, on-chain dev-buy locks/vesting, Community Takeover (CTO) fee governance, and Bronze-to-Obsidian $MRDN staker perks.
           </li>
         </ul>
       </div>
