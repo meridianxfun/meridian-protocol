@@ -21,6 +21,7 @@ const AnalyticsPage = lazy(() => import("./pages/AnalyticsPage").then((m) => ({ 
 const FlywheelPage = lazy(() => import("./pages/FlywheelPage").then((m) => ({ default: m.FlywheelPage })));
 const PerpsPage = lazy(() => import("./pages/PerpsPage").then((m) => ({ default: m.PerpsPage })));
 const TerminalPage = lazy(() => import("./pages/TerminalPage").then((m) => ({ default: m.TerminalPage })));
+const PrivacyPage = lazy(() => import("./pages/PrivacyPage").then((m) => ({ default: m.PrivacyPage })));
 
 function PageLoader() {
   return (
@@ -97,6 +98,7 @@ export default function App() {
                 <Route path="/profile" element={<ProfilePage />} />
                 <Route path="/docs" element={<DocsPage />} />
                 <Route path="/docs/:slug" element={<DocsPage />} />
+                <Route path="/privacy" element={<PrivacyPage />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
               </Routes>
               </Suspense>
