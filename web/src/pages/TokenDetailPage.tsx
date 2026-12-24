@@ -12,6 +12,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useLaunchpadData, useDeployment, sqrtPriceX96ToAnchorPrice } from "../hooks/useLaunchpadData";
+import { V4DirectSwapPanel } from "../components/V4DirectSwapPanel";
 import { useWallet } from "../context/WalletContext";
 import {
   ANCHOR_TOKEN_ABI,
@@ -778,6 +779,11 @@ export function TokenDetailPage() {
         />
 
         {/* Live On-Chain Swap */}
+        {token.isV4 ? (
+          <div className="lg:col-span-2">
+            <V4DirectSwapPanel initialV4Token={token.address} />
+          </div>
+        ) : (
         <section className="lg:col-span-2 swiss-card rounded-3xl p-6 flex flex-col justify-between space-y-4">
           <div className="flex items-center justify-between">
             <div className="inline-flex p-1 rounded-full bg-[#F3F4F6]">
@@ -911,6 +917,7 @@ export function TokenDetailPage() {
             </div>
           )}
         </section>
+        )}
       </div>
 
       {/* On-Chain Activity: Buy/Sell History & Top Holders */}

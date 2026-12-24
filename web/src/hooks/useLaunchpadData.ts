@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { formatEther, formatUnits, type Address } from "viem";
+import { formatEther, formatUnits, zeroAddress, type Address } from "viem";
 import deploymentsRaw from "../config/deployments.json";
 import {
   DEEP_FACTORY_ABI,
@@ -7,6 +7,20 @@ import {
   DEEPX_VAULT_FACTORY_ABI,
   DEEPX_VAULT_ABI,
 } from "../config/abis";
+import {
+  MERIDIAN_V4_ADDRESSES,
+  MERIDIAN_V4_FACTORY_ABI,
+  MERIDIAN_V4_HOOK_ABI,
+} from "../config/v4";
+
+const V4_TOKEN_META_ABI = [
+  { type: "function", name: "name", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "string" }] },
+  { type: "function", name: "symbol", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "string" }] },
+  { type: "function", name: "totalSupply", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "uint256" }] },
+  { type: "function", name: "imageURI", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "string" }] },
+  { type: "function", name: "description", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "string" }] },
+  { type: "function", name: "balanceOf", stateMutability: "view", inputs: [{ name: "account", type: "address" }], outputs: [{ name: "", type: "uint256" }] },
+] as const;
 
 const DEAD_ADDRESS = "0x000000000000000000000000000000000000dEaD" as const;
 const BALANCE_OF_ABI = [
@@ -74,6 +88,8 @@ export interface TokenItem {
   unclaimedBurnTokens: number;
   tradeCount: number;
   isLive: boolean;
+  isV4?: boolean;
+  v4PoolId?: `0x${string}`;
 }
 
 export interface VaultItem {
@@ -460,9 +476,114 @@ export function useLaunchpadData() {
             };
           });
 
+          // Also index all live Uniswap V4 tokens from MeridianV4Factory (Ink Mainnet 57073)
+          let v4Tokens: TokenItem[] = [];
+          if (selectedChainId === 57073) {
+            try {
+              const totalV4 = await publicClient
+                .readContract({
+                  address: MERIDIAN_V4_ADDRESSES.factory,
+                  abi: MERIDIAN_V4_FACTORY_ABI,
+                  functionName: "totalLaunches",
+                })
+                .catch(() => 0n);
+              const v4Count = Number(totalV4);
+              const v4Indices = Array.from(
+                { length: Math.min(v4Count, 50) },
+                (_, idx) => v4Count - 1 - idx
+              );
+              const v4RawList = await Promise.all(
+                v4Indices.map(async (i) => {
+                  const rec = await publicClient.readContract({
+                    address: MERIDIAN_V4_ADDRESSES.factory,
+                    abi: MERIDIAN_V4_FACTORY_ABI,
+                    functionName: "launches",
+                    args: [BigInt(i)],
+                  });
+                  const tokenAddr = rec[0] as Address;
+                  const quoteToken = rec[1] as Address;
+                  const poolId = rec[2] as `0x${string}`;
+                  const creator = rec[3] as Address;
+                  const baseFee = Number(rec[4]);
+                  const antiSnipe = Boolean(rec[5]);
+                  const socials = String(rec[7] || "");
+                  const launchedAt = Number(rec[11] || 0);
+
+                  const [name, symbol, totalSupplyWei, imageURI, description, burnedWei, swapCount] =
+                    await Promise.all([
+                      publicClient.readContract({ address: tokenAddr, abi: V4_TOKEN_META_ABI, functionName: "name" }).catch(() => "V4 Token"),
+                      publicClient.readContract({ address: tokenAddr, abi: V4_TOKEN_META_ABI, functionName: "symbol" }).catch(() => "V4"),
+                      publicClient.readContract({ address: tokenAddr, abi: V4_TOKEN_META_ABI, functionName: "totalSupply" }).catch(() => 1_000_000_000n * 10n ** 18n),
+                      publicClient.readContract({ address: tokenAddr, abi: V4_TOKEN_META_ABI, functionName: "imageURI" }).catch(() => ""),
+                      publicClient.readContract({ address: tokenAddr, abi: V4_TOKEN_META_ABI, functionName: "description" }).catch(() => ""),
+                      publicClient.readContract({ address: tokenAddr, abi: V4_TOKEN_META_ABI, functionName: "balanceOf", args: [DEAD_ADDRESS] }).catch(() => 0n),
+                      publicClient.readContract({ address: MERIDIAN_V4_ADDRESSES.hook, abi: MERIDIAN_V4_HOOK_ABI, functionName: "poolSwapCount", args: [poolId] }).catch(() => 0n),
+                    ]);
+
+                  const isEthQuote = quoteToken === zeroAddress;
+                  const ethAnchor = hydratedAnchors.find((a) => a.symbol === "ETH");
+                  const quoteAnchor = isEthQuote
+                    ? ethAnchor
+                    : anchorByAddr.get(quoteToken.toLowerCase());
+                  const anchorSymbol = isEthQuote ? "ETH" : quoteAnchor?.symbol ?? "ETH";
+                  const anchorPriceUsd = quoteAnchor?.priceUsd ?? ethAnchor?.priceUsd ?? 2500;
+                  const totalSupply = Number(formatEther(totalSupplyWei)) || 1_000_000_000;
+                  const defaultSpotAnchor = 1e-8;
+                  const dexStats = dexStatsByPool.get(poolId.toLowerCase());
+                  const priceUsd =
+                    dexStats && dexStats.priceUsd > 0
+                      ? dexStats.priceUsd
+                      : defaultSpotAnchor * anchorPriceUsd;
+                  const fdvUsd =
+                    dexStats && dexStats.fdvUsd > 0 ? dexStats.fdvUsd : priceUsd * totalSupply;
+
+                  return {
+                    address: tokenAddr,
+                    pool: MERIDIAN_V4_ADDRESSES.poolManager,
+                    anchorToken: isEthQuote ? (ethAnchor?.address ?? zeroAddress) : quoteToken,
+                    anchorSymbol,
+                    creator,
+                    name,
+                    symbol,
+                    imageURI,
+                    description,
+                    socials,
+                    createdAt: launchedAt,
+                    totalSupply,
+                    tradeFeeBps: Math.max(1, Math.round(baseFee / 100)),
+                    feeMode: 1,
+                    antiSnipe,
+                    spotPriceAnchor: anchorPriceUsd > 0 ? priceUsd / anchorPriceUsd : defaultSpotAnchor,
+                    anchorPriceUsd,
+                    priceUsd,
+                    fdvUsd,
+                    volume24hUsd: dexStats?.volume24hUsd ?? 0,
+                    totalTokensBurned: Number(formatEther(burnedWei)),
+                    claimedFeesUsd: 0,
+                    unclaimedFeesUsd: 0,
+                    unclaimedBurnTokens: 0,
+                    tradeCount: Math.max(Number(swapCount), dexStats?.tradeCount ?? 0),
+                    isLive: true,
+                    isV4: true,
+                    v4PoolId: poolId,
+                  } as TokenItem;
+                })
+              );
+              v4Tokens = v4RawList.filter((tk) => !HIDDEN_TOKENS.has(tk.address.toLowerCase()));
+            } catch {
+              // ignore transient V4 RPC errors
+            }
+          }
+
+          const seenAddrs = new Set(v4Tokens.map((tk) => tk.address.toLowerCase()));
+          const mergedTokens = [
+            ...v4Tokens,
+            ...enrichedTokens.filter((tk) => !seenAddrs.has(tk.address.toLowerCase())),
+          ];
+
           writeCache(selectedChainId, {
             anchors: hydratedAnchors,
-            tokens: enrichedTokens,
+            tokens: mergedTokens,
             vaults: enrichedVaults,
             updatedAt: Date.now(),
           });
