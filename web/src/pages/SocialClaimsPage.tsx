@@ -16,6 +16,7 @@ import { useWallet } from "../context/WalletContext";
 import { useLaunchpadData } from "../hooks/useLaunchpadData";
 import { TokenAvatar, formatUsd, shortAddr } from "../components/Brand";
 import { INK_UNISWAP_V4 } from "../config/v4";
+import { StealthScannerPanel } from "../components/StealthScannerPanel";
 
 type SocialFilter = "all" | "x" | "kick" | "twitch" | "github";
 
@@ -652,6 +653,9 @@ export function SocialClaimsPage() {
               )}
             </div>
           </div>
+
+          {/* Live On-Chain Stealth Announcement Scanner, Registry & Private ETH Payout */}
+          <StealthScannerPanel />
         </div>
       )}
     </div>
