@@ -535,39 +535,41 @@ export function TokenDetailPage() {
   const displayHeadline = formatUsd(token.fdvUsd);
 
   return (
-    <main className="w-full max-w-5xl mx-auto px-4 sm:px-6 pt-6 space-y-5">
-      {/* Top Bar */}
-      <div className="flex items-center justify-between text-xs text-[#525866]">
-        <button
-          type="button"
-          onClick={() => navigate("/tokens")}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-[#E2E4EA] text-[#0B0D12] font-semibold hover:bg-[#F3F4F6] transition"
-        >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          Markets
-        </button>
+    <main className="w-full max-w-5xl mx-auto px-4 sm:px-6 pt-5 pb-24 sm:pb-12 space-y-5">
+      {/* Top Bar — Clean 2-row mobile layout, single-row desktop */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs text-[#525866]">
+        <div className="flex items-center justify-between sm:justify-start gap-2.5">
+          <button
+            type="button"
+            onClick={() => navigate("/tokens")}
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-[#E2E4EA] text-[#0B0D12] font-semibold hover:bg-[#F3F4F6] transition whitespace-nowrap shrink-0"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            Markets
+          </button>
 
-        <button
-          type="button"
-          onClick={() => copyText("ca", token.address)}
-          className="inline-flex items-center gap-1.5 font-mono text-[#525866] hover:text-[#0B0D12] transition"
-        >
-          {shortAddr(token.address)}
-          {copied === "ca" ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-        </button>
+          <button
+            type="button"
+            onClick={() => copyText("ca", token.address)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#E2E4EA] font-mono text-[#525866] hover:text-[#0B0D12] transition whitespace-nowrap shrink-0"
+          >
+            {shortAddr(token.address)}
+            {copied === "ca" ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+          </button>
+        </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex items-center gap-2 overflow-x-auto pb-0.5 sm:pb-0">
           <button
             type="button"
             onClick={() => setShareCardOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0B0D12] text-white font-semibold hover:bg-[#1F2430] transition"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#0B0D12] text-white font-semibold hover:bg-[#1F2430] transition whitespace-nowrap shrink-0"
           >
             PnL Card
           </button>
           <button
             type="button"
             onClick={() => copyText("share", window.location.href)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#E2E4EA] text-[#0B0D12] font-semibold hover:bg-[#F3F4F6] transition"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#E2E4EA] text-[#0B0D12] font-semibold hover:bg-[#F3F4F6] transition whitespace-nowrap shrink-0"
           >
             {copied === "share" ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
             {copied === "share" ? "Copied" : "Share"}
@@ -591,7 +593,7 @@ export function TokenDetailPage() {
                 });
               } catch {}
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#E2E4EA] text-[#0B0D12] font-semibold hover:bg-[#F3F4F6] transition"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white border border-[#E2E4EA] text-[#0B0D12] font-semibold hover:bg-[#F3F4F6] transition whitespace-nowrap shrink-0"
           >
             + Wallet
           </button>
@@ -599,7 +601,7 @@ export function TokenDetailPage() {
             href={`https://dexscreener.com/ink/${token.pool}`}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold hover:bg-emerald-100 transition"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold hover:bg-emerald-100 transition whitespace-nowrap shrink-0"
           >
             DexScreener <ExternalLink className="w-3.5 h-3.5" />
           </a>
@@ -607,7 +609,7 @@ export function TokenDetailPage() {
             href={getExplorerUrl(selectedChainId, "address", token.address)}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-[#E2E4EA] text-[#0B0D12] font-semibold hover:bg-[#F3F4F6] transition"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white border border-[#E2E4EA] text-[#0B0D12] font-semibold hover:bg-[#F3F4F6] transition whitespace-nowrap shrink-0"
           >
             Explorer <ExternalLink className="w-3.5 h-3.5" />
           </a>

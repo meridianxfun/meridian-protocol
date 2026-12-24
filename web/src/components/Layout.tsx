@@ -721,10 +721,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
       {/* Editorial Footer */}
       <Footer />
 
-      {/* Mobile-Only Floating Dock (never overlaps desktop cards!) */}
+      {/* Mobile-Only Flush Bottom Bar (anchored cleanly at bottom edge, never floating over cards) */}
       <nav
         aria-label="Primary"
-        className="md:hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-40 swiss-dock rounded-2xl px-2 py-1.5 flex items-center gap-1"
+        className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E5E7EB] px-3 py-2 flex items-center justify-around shadow-[0_-4px_16px_rgba(11,13,18,0.06)]"
+        style={{ paddingBottom: "max(0.5rem, env(safe-area-inset-bottom))" }}
       >
         <button
           type="button"
