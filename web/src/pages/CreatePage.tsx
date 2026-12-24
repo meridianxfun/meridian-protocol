@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { parseEther, parseUnits, formatUnits, decodeEventLog, isAddress, type Address } from "viem";
 import {
   Loader2,
@@ -18,9 +18,34 @@ import { ANCHOR_TOKEN_ABI, DEEP_FACTORY_ABI, WETH_ABI } from "../config/abis";
 import { getChainById } from "../config/chains";
 import { getPairTicker, getAnchorDecimals } from "../config/stocks";
 import { StockBadge, TokenAvatar, formatUsd, formatCompact } from "../components/Brand";
+import {
+  BanknoteTokenPreviewCard,
+  EngravedCoinsIcon,
+  EngravedTempleIcon,
+  EngravedBullIcon,
+  EngravedHandCoinIcon,
+  EngravedBurnFlameIcon,
+  EngravedLaurelCoinsIcon,
+  EngravedCompassPieIcon,
+} from "../components/BanknoteArt";
 import { LAUNCHES_PAUSED, LAUNCHES_PAUSED_MESSAGE } from "../config/launchStatus";
 
-type FeeRoute = "holders" | "you" | "split" | "other";
+type FeeRoute = "holders" | "you" | "social" | "split" | "other";
+type SocialPlatform = "x" | "kick" | "twitch" | "github";
+
+const MERIDIAN_SOCIAL_ESCROW: Address = "0xDbd24cDeDc947B820b23ac47BD7B66A81C2Bf171";
+
+const SOCIAL_PLATFORMS: Array<{
+  id: SocialPlatform;
+  label: string;
+  placeholder: string;
+  profileUrl: (handle: string) => string;
+}> = [
+  { id: "x", label: "X", placeholder: "@username", profileUrl: (h) => `https://x.com/${h}` },
+  { id: "kick", label: "Kick", placeholder: "@username", profileUrl: (h) => `https://kick.com/${h}` },
+  { id: "twitch", label: "Twitch", placeholder: "@username", profileUrl: (h) => `https://twitch.tv/${h}` },
+  { id: "github", label: "GitHub", placeholder: "@username", profileUrl: (h) => `https://github.com/${h}` },
+];
 
 const RECOMMENDED_ANCHORS = [
   { symbol: "ETH", note: "Native Ink Wrapped Ether (WETH). Most universal crypto pair." },
@@ -127,6 +152,8 @@ export function CreatePage() {
   const [feeRoute, setFeeRoute] = useState<FeeRoute>("holders");
   const [feePct, setFeePct] = useState<number>(1);
   const [otherWallet, setOtherWallet] = useState("");
+  const [socialPlatform, setSocialPlatform] = useState<SocialPlatform>("x");
+  const [socialHandle, setSocialHandle] = useState("");
   const [splits, setSplits] = useState<Array<{ addr: string; pct: string }>>([
     { addr: "", pct: "50" },
     { addr: "", pct: "50" },
@@ -284,11 +311,18 @@ export function CreatePage() {
     setInitialBuy(val || "0");
   };
 
+  const cleanSocialHandle = socialHandle.trim().replace(/^@+/, "");
+  const activeSocialMeta = SOCIAL_PLATFORMS.find((p) => p.id === socialPlatform) ?? SOCIAL_PLATFORMS[0];
+
   const feeRouteSummary =
     feeRoute === "holders"
       ? "Pays holders"
       : feeRoute === "you"
       ? "Pays you"
+      : feeRoute === "social"
+      ? cleanSocialHandle
+        ? `${activeSocialMeta.label} · @${cleanSocialHandle}`
+        : `${activeSocialMeta.label} account`
       : feeRoute === "split"
       ? `Split (${splits.length} wallets)`
       : "Custom wallet";
@@ -336,6 +370,14 @@ export function CreatePage() {
       feeMode = 1;
       feeRecipients = [address];
       feeSharesBps = [10000];
+    } else if (feeRoute === "social") {
+      if (!cleanSocialHandle || !/^[a-zA-Z0-9_.-]{1,39}$/.test(cleanSocialHandle)) {
+        setError(`Enter a valid ${activeSocialMeta.label} username (letters, numbers, _, -, .).`);
+        return;
+      }
+      feeMode = 0;
+      feeRecipients = [MERIDIAN_SOCIAL_ESCROW];
+      feeSharesBps = [10000];
     } else if (feeRoute === "other") {
       if (!isAddress(otherWallet.trim())) {
         setError("Enter a valid 0x recipient wallet address.");
@@ -378,6 +420,10 @@ export function CreatePage() {
     if (twitter.trim()) socialsObj.twitter = twitter.trim();
     if (telegram.trim()) socialsObj.telegram = telegram.trim();
     if (discord.trim()) socialsObj.discord = discord.trim();
+    if (feeRoute === "social" && cleanSocialHandle) {
+      socialsObj.feeSocialPlatform = socialPlatform;
+      socialsObj.feeSocialHandle = cleanSocialHandle;
+    }
     const socialsStr = Object.keys(socialsObj).length > 0 ? JSON.stringify(socialsObj) : "";
 
     setSubmitting(true);
@@ -584,15 +630,15 @@ export function CreatePage() {
       )}
 
       <form onSubmit={handleLaunch} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left 5-Step Montra Flow */}
+        {/* Left 5-Step Banknote Launch Flow */}
         <div className="lg:col-span-8 space-y-5">
           {/* STEP 1: IDENTITY */}
-          <section className="swiss-card rounded-3xl p-6 sm:p-7 space-y-5">
-            <div className="flex items-center gap-3">
-              <span className="w-7 h-7 rounded-full bg-[#0B0D12] text-white text-xs font-mono font-bold inline-flex items-center justify-center">
+          <section className="banknote-card p-6 sm:p-7 space-y-5">
+            <div className="flex items-center gap-3 pb-3 border-b border-[#DCE8E1]">
+              <span className="w-7 h-7 bg-[#0B3B2C] text-[#F2F6F3] text-xs font-mono font-bold inline-flex items-center justify-center">
                 1
               </span>
-              <h2 className="font-serif text-2xl text-[#0B0D12]">Identity</h2>
+              <h2 className="font-serif text-2xl text-[#0B3B2C]">Identity</h2>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -727,19 +773,95 @@ export function CreatePage() {
           </section>
 
           {/* STEP 2: THE MARKET */}
-          <section className="swiss-card rounded-3xl p-6 sm:p-7 space-y-5">
-            <div className="flex items-center gap-3">
-              <span className="w-7 h-7 rounded-full bg-[#0B0D12] text-white text-xs font-mono font-bold inline-flex items-center justify-center">
+          <section className="banknote-card p-6 sm:p-7 space-y-5">
+            <div className="flex items-center gap-3 pb-3 border-b border-[#DCE8E1]">
+              <span className="w-7 h-7 bg-[#0B3B2C] text-[#F2F6F3] text-xs font-mono font-bold inline-flex items-center justify-center">
                 2
               </span>
-              <h2 className="font-serif text-2xl text-[#0B0D12]">The market</h2>
+              <div>
+                <h2 className="font-serif text-2xl text-[#0B3B2C] leading-tight">Paired with</h2>
+                <p className="text-xs text-[#4C6B5E] mt-0.5">
+                  The asset your token trades against. Fees are paid in it too.
+                </p>
+              </div>
             </div>
 
-            {/* Recommended Anchors */}
-            <div className="space-y-2.5">
+            {/* V2 Engraved Category Cards (Tokens / Stocks / All) */}
+            <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
+              {(
+                [
+                  {
+                    key: "crypto" as const,
+                    label: "Tokens",
+                    sub: "ETH, USDC & Ink",
+                    icon: (act: boolean) => <EngravedCoinsIcon active={act} />,
+                  },
+                  {
+                    key: "stock" as const,
+                    label: "Stocks",
+                    sub: `${stockCount} xStocks`,
+                    icon: (act: boolean) => <EngravedTempleIcon active={act} />,
+                  },
+                  {
+                    key: "all" as const,
+                    label: "All Pairs",
+                    sub: `${anchors.length} Ink markets`,
+                    icon: (act: boolean) => <EngravedBullIcon active={act} />,
+                  },
+                ]
+              ).map((cat) => {
+                const active = marketTab === cat.key;
+                return (
+                  <button
+                    key={cat.key}
+                    type="button"
+                    onClick={() => setMarketTab(cat.key)}
+                    className={`relative overflow-hidden p-3.5 sm:p-4 border text-left transition ${
+                      active
+                        ? "border-[#0F6B4E] bg-[#E7F5EE] shadow-[inset_0_0_0_1px_rgba(15,107,78,0.2)]"
+                        : "border-[#D2DFD7] bg-[#F7FAF8] hover:border-[#8EB3A0] hover:bg-white"
+                    }`}
+                  >
+                    {active && (
+                      <div className="pointer-events-none absolute inset-0 meridian-guilloche-bg opacity-65" />
+                    )}
+                    <div className="relative z-10 flex flex-col justify-between gap-2.5">
+                      <div className="flex items-start justify-between">
+                        {cat.icon(active)}
+                        {active && (
+                          <span className="text-[#0F6B4E] text-xs font-serif">✦</span>
+                        )}
+                      </div>
+                      <div>
+                        <div className="text-sm font-semibold text-[#0B3B2C] leading-tight">
+                          {cat.label}
+                        </div>
+                        <div className="text-[10px] font-mono text-[#4C6B5E] mt-0.5">
+                          {cat.sub}
+                        </div>
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Recommended Base Anchors */}
+            <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-[#374151]">Paired with</span>
-                <span className="text-[11px] font-semibold text-emerald-700">Recommended</span>
+                <span className="text-[10px] font-mono uppercase tracking-[0.16em] text-[#4C6B5E]">
+                  BASE · RECOMMENDED
+                </span>
+                <div className="relative w-48 sm:w-56">
+                  <Search className="w-3.5 h-3.5 text-[#5D7B6F] absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="search"
+                    value={stockSearch}
+                    onChange={(e) => setStockSearch(e.target.value)}
+                    placeholder="Search symbol..."
+                    className="w-full h-8 pl-8 pr-2.5 bg-[#F2F6F3] border border-[#CDDBD3] text-[11px] text-[#0B241C] placeholder:text-[#7A968A] focus:outline-none focus:border-[#0B3B2C] focus:bg-white"
+                  />
+                </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 {RECOMMENDED_ANCHORS.map((rec) => {
@@ -750,62 +872,33 @@ export function CreatePage() {
                       key={rec.symbol}
                       type="button"
                       onClick={() => setAnchorSymbol(rec.symbol)}
-                      className={`p-3.5 rounded-2xl border text-left transition ${
+                      className={`p-3 border text-left transition ${
                         active
-                          ? "bg-emerald-50/70 border-emerald-400 ring-1 ring-emerald-400"
-                          : "bg-[#F8F9FA] border-[#E6E7EC] hover:border-[#C7CBD4]"
+                          ? "bg-[#E7F5EE] border-[#0F6B4E] shadow-[inset_0_0_0_1px_rgba(15,107,78,0.2)]"
+                          : "bg-[#F7FAF8] border-[#D2DFD7] hover:border-[#8EB3A0] hover:bg-white"
                       }`}
                     >
-                      <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center justify-between mb-1.5">
                         <StockBadge symbol={rec.symbol} size="sm" />
-                        <span className="text-[11px] font-mono text-[#6B7280]">
+                        <span className="text-[11px] font-mono text-[#4C6B5E]">
                           {meta ? formatUsd(meta.priceUsd) : ""}
                         </span>
                       </div>
-                      <div className="text-xs font-bold text-[#0B0D12]">{getPairTicker(rec.symbol)}</div>
-                      <div className="text-[11px] text-[#6B7280] mt-0.5 leading-snug">{rec.note}</div>
+                      <div className="text-xs font-bold text-[#0B3B2C]">{getPairTicker(rec.symbol)}</div>
+                      <div className="text-[10.5px] text-[#4C6B5E] mt-0.5 leading-snug line-clamp-2">{rec.note}</div>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* All 46 Official Ink Pairs with Category Tabs */}
-            <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="inline-flex items-center gap-1 p-1 rounded-full bg-[#F3F4F6]">
-                  {(
-                    [
-                      ["all", `All ${anchors.length}`],
-                      ["stock", `xStocks ${stockCount}`],
-                      ["crypto", "Crypto"],
-                    ] as const
-                  ).map(([k, lbl]) => (
-                    <button
-                      key={k}
-                      type="button"
-                      onClick={() => setMarketTab(k)}
-                      className={`px-3 py-1 rounded-full text-[11px] font-semibold transition ${
-                        marketTab === k ? "bg-[#0B0D12] text-white" : "text-[#525866] hover:text-[#0B0D12]"
-                      }`}
-                    >
-                      {lbl}
-                    </button>
-                  ))}
-                </div>
-                <div className="relative w-52">
-                  <Search className="w-3.5 h-3.5 text-[#8A909E] absolute left-3 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="search"
-                    value={stockSearch}
-                    onChange={(e) => setStockSearch(e.target.value)}
-                    placeholder="Search symbol or address"
-                    className="w-full h-8 pl-8 pr-3 rounded-full bg-[#F8F9FA] border border-[#E2E4EA] text-[11px] text-[#0B0D12] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#0B0D12]"
-                  />
-                </div>
+            {/* All Official Ink Pairs Grid */}
+            <div className="space-y-2.5">
+              <div className="text-[10px] font-mono uppercase tracking-[0.16em] text-[#4C6B5E]">
+                INK MAINNET PAIRS ({filteredAnchors.length})
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-64 overflow-y-auto pr-1">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-60 overflow-y-auto pr-1">
                 {filteredAnchors.map((a) => {
                   const active = a.symbol === anchorSymbol;
                   const tick = a.xSymbol ?? getPairTicker(a.symbol);
@@ -814,27 +907,27 @@ export function CreatePage() {
                       key={a.symbol}
                       type="button"
                       onClick={() => setAnchorSymbol(a.symbol)}
-                      className={`flex items-center justify-between px-3 py-2 rounded-xl border text-left transition ${
+                      className={`flex items-center justify-between px-3 py-2 border text-left transition ${
                         active
-                          ? "bg-emerald-50 border-emerald-400 text-emerald-950"
-                          : "bg-[#F8F9FA] border-[#E6E7EC] hover:border-[#C7CBD4]"
+                          ? "bg-[#E7F5EE] border-[#0F6B4E] text-[#0B3B2C]"
+                          : "bg-[#F7FAF8] border-[#D2DFD7] hover:border-[#8EB3A0] hover:bg-white"
                       }`}
                     >
                       <span className="flex items-center gap-2 min-w-0">
                         <StockBadge symbol={a.symbol} size="xs" />
                         <span className="truncate">
-                          <span className="block text-xs font-bold text-[#0B0D12] leading-tight">{tick}</span>
-                          <span className="block text-[10px] text-[#6B7280] truncate">{a.name.replace(" xStock", "")}</span>
+                          <span className="block text-xs font-bold text-[#0B3B2C] leading-tight">{tick}</span>
+                          <span className="block text-[10px] text-[#4C6B5E] truncate">{a.name.replace(" xStock", "")}</span>
                         </span>
                       </span>
-                      <span className="text-[11px] font-mono text-[#525866] shrink-0">
+                      <span className="text-[11px] font-mono text-[#4C6B5E] shrink-0">
                         ${a.priceUsd >= 10 ? Math.round(a.priceUsd).toLocaleString() : a.priceUsd}
                       </span>
                     </button>
                   );
                 })}
               </div>
-              <p className="text-[11px] text-[#8A909E]">
+              <p className="text-[11px] text-[#5B786C]">
                 What people buy it with. Fees and holder rewards are paid directly in {pairTicker}.
               </p>
             </div>
@@ -872,46 +965,235 @@ export function CreatePage() {
           </section>
 
           {/* STEP 3: FEES */}
-          <section className="swiss-card rounded-3xl p-6 sm:p-7 space-y-5">
-            <div className="flex items-center gap-3">
-              <span className="w-7 h-7 rounded-full bg-[#0B0D12] text-white text-xs font-mono font-bold inline-flex items-center justify-center">
+          <section className="banknote-card p-6 sm:p-7 space-y-5">
+            <div className="flex items-center gap-3 pb-3 border-b border-[#DCE8E1]">
+              <span className="w-7 h-7 bg-[#0B3B2C] text-[#F2F6F3] text-xs font-mono font-bold inline-flex items-center justify-center">
                 3
               </span>
-              <h2 className="font-serif text-2xl text-[#0B0D12]">Fees</h2>
+              <div>
+                <h2 className="font-serif text-2xl text-[#0B3B2C] leading-tight">Fees &amp; Split</h2>
+                <p className="text-xs text-[#4C6B5E] mt-0.5">
+                  60% of every fee ({recipientPct}% of trade) follows this split. 40% ({protocolPct}%) goes to the protocol.
+                </p>
+              </div>
+            </div>
+
+            {/* Live $1,000 Traded Ledger Bar */}
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 py-2.5 px-3.5 bg-[#F2F6F3] border border-[#CDDBD3] text-xs font-mono text-[#3D5A4E]">
+              <span>
+                On <strong className="text-[#0B3B2C]">$1,000</strong> traded
+              </span>
+              <span>
+                Creator <strong className="text-[#0F6B4E]">${(1000 * (Number(recipientPct) / 100)).toFixed(2)}</strong>
+              </span>
+              <span>
+                Protocol <strong className="text-[#0B3B2C]">${(1000 * (Number(protocolPct) / 100)).toFixed(2)}</strong>
+              </span>
             </div>
 
             <div className="space-y-2.5">
-              <label className="block text-xs font-semibold text-[#374151]">Who earns them</label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <label className="block text-[10px] font-mono uppercase tracking-[0.16em] text-[#4C6B5E]">
+                Who earns them
+              </label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {(
                   [
-                    ["holders", "Holders & Burn", "Deflationary token burns + xStock rewards on every cycle"],
-                    ["you", "You", "Your connected wallet, claimable anytime via Cycle Fees"],
-                    ["split", "Split", "Two to four recipients with custom percentage split"],
-                    ["other", "Another wallet", "A team wallet, DAO treasury, or multisig"],
-                  ] as const
-                ).map(([key, title, desc]) => {
-                  const active = feeRoute === key;
+                    {
+                      key: "you" as const,
+                      title: "To me",
+                      desc: "Your side of every fee goes directly to your wallet.",
+                      icon: (act: boolean) => <EngravedHandCoinIcon active={act} />,
+                    },
+                    {
+                      key: "holders" as const,
+                      title: "Buyback and burn",
+                      desc: "Deflationary token burns & holder rewards on every cycle.",
+                      icon: (act: boolean) => <EngravedBurnFlameIcon active={act} />,
+                    },
+                    {
+                      key: "split" as const,
+                      title: "Holder / Split",
+                      desc: "Split fees across two to four custom recipient wallets.",
+                      icon: (act: boolean) => <EngravedLaurelCoinsIcon active={act} />,
+                    },
+                    {
+                      key: "other" as const,
+                      title: "Custom",
+                      desc: "Route your creator share to a team wallet, DAO, or multisig.",
+                      icon: (act: boolean) => <EngravedCompassPieIcon active={act} />,
+                    },
+                  ]
+                ).map((item) => {
+                  const active = feeRoute === item.key;
                   return (
                     <button
-                      key={key}
+                      key={item.key}
                       type="button"
-                      onClick={() => setFeeRoute(key)}
-                      className={`p-3.5 rounded-2xl border text-left transition ${
+                      onClick={() => setFeeRoute(item.key)}
+                      className={`relative overflow-hidden p-4 border text-left transition ${
                         active
-                          ? "bg-emerald-50/70 border-emerald-400 ring-1 ring-emerald-400"
-                          : "bg-[#F8F9FA] border-[#E6E7EC] hover:border-[#C7CBD4]"
+                          ? "bg-[#E7F5EE] border-[#0F6B4E] shadow-[inset_0_0_0_1px_rgba(15,107,78,0.2)]"
+                          : "bg-[#F7FAF8] border-[#D2DFD7] hover:border-[#8EB3A0] hover:bg-white"
                       }`}
                     >
-                      <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-[#0B0D12]">{title}</span>
-                        {active && <Check className="w-3.5 h-3.5 text-emerald-600" />}
+                      {active && (
+                        <div className="pointer-events-none absolute inset-0 meridian-guilloche-bg opacity-60" />
+                      )}
+                      <div className="relative z-10 space-y-2.5">
+                        <div className="flex items-start justify-between">
+                          {item.icon(active)}
+                          {active && <Check className="w-4 h-4 text-[#0F6B4E]" />}
+                        </div>
+                        <div>
+                          <div className="text-sm font-semibold text-[#0B3B2C]">{item.title}</div>
+                          <div className="text-[11.5px] text-[#4C6B5E] mt-1 leading-relaxed">{item.desc}</div>
+                        </div>
                       </div>
-                      <div className="text-[11px] text-[#6B7280] mt-1">{desc}</div>
                     </button>
                   );
                 })}
               </div>
+
+              {/* Social Account Fee Routing Card (X, Kick, Twitch, GitHub) */}
+              <button
+                type="button"
+                onClick={() => setFeeRoute("social")}
+                className={`w-full relative overflow-hidden p-4 border text-left transition ${
+                  feeRoute === "social"
+                    ? "bg-[#F0FDF7] border-[#059669] shadow-[inset_0_0_0_1px_rgba(5,150,105,0.2)]"
+                    : "bg-white border-[#E5E7EB] hover:border-[#0B0D12]/40 hover:bg-[#FAFAFB]"
+                }`}
+              >
+                <div className="relative z-10 flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    {/* Overlapping crisp platform badges: X, Kick, Twitch, GitHub */}
+                    <div className="flex items-center -space-x-1.5 shrink-0">
+                      <span className="w-7 h-7 rounded-full bg-[#0B0D12] text-white inline-flex items-center justify-center ring-2 ring-white">
+                        <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current">
+                          <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                        </svg>
+                      </span>
+                      <span className="w-7 h-7 rounded-full bg-[#53FC18] text-[#0B0D12] inline-flex items-center justify-center ring-2 ring-white font-black text-[11px]">
+                        K
+                      </span>
+                      <span className="w-7 h-7 rounded-full bg-[#9146FF] text-white inline-flex items-center justify-center ring-2 ring-white">
+                        <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current">
+                          <path d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z" />
+                        </svg>
+                      </span>
+                      <span className="w-7 h-7 rounded-full bg-[#181717] text-white inline-flex items-center justify-center ring-2 ring-white">
+                        <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current">
+                          <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
+                        </svg>
+                      </span>
+                    </div>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-semibold text-[#0B0D12]">Social Account</span>
+                        <span className="text-[10px] font-mono uppercase tracking-[0.12em] px-1.5 py-0.5 bg-[#0B0D12] text-white">
+                          X · Kick · Twitch · GitHub
+                        </span>
+                      </div>
+                      <div className="text-[11.5px] text-[#525B6C] mt-0.5">
+                        Route creator trading fees directly to an X, Kick, Twitch, or GitHub handle.
+                      </div>
+                    </div>
+                  </div>
+                  {feeRoute === "social" && <Check className="w-4 h-4 text-[#059669] shrink-0" />}
+                </div>
+              </button>
+
+              {feeRoute === "social" && (
+                <div className="p-4 bg-[#FAFAFB] border border-[#E5E7EB] space-y-3.5">
+                  <p className="text-xs text-[#525B6C]">
+                    The selected account gets the full creator share (<strong className="text-[#0B0D12]">{recipientPct}%</strong> of each trade).
+                  </p>
+
+                  {/* Platform Switcher Tabs */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {SOCIAL_PLATFORMS.map((p) => {
+                      const active = socialPlatform === p.id;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => setSocialPlatform(p.id)}
+                          className={`h-10 px-3 inline-flex items-center justify-center gap-2 border text-xs font-semibold transition ${
+                            active
+                              ? "bg-[#0B0D12] text-white border-[#0B0D12] shadow-xs"
+                              : "bg-white text-[#374151] border-[#E5E7EB] hover:border-[#0B0D12]/40"
+                          }`}
+                        >
+                          {p.id === "x" && (
+                            <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current">
+                              <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+                            </svg>
+                          )}
+                          {p.id === "kick" && (
+                            <span className="w-4 h-4 rounded-xs bg-[#53FC18] text-[#0B0D12] inline-flex items-center justify-center font-black text-[10px]">
+                              K
+                            </span>
+                          )}
+                          {p.id === "twitch" && (
+                            <svg viewBox="0 0 24 24" className={`w-3.5 h-3.5 fill-current ${active ? "text-[#C4B5FD]" : "text-[#9146FF]"}`}>
+                              <path d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714Z" />
+                            </svg>
+                          )}
+                          {p.id === "github" && (
+                            <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current">
+                              <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
+                            </svg>
+                          )}
+                          <span>{p.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Username Input */}
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label className="text-xs font-semibold text-[#0B0D12]">
+                        {activeSocialMeta.label} username
+                      </label>
+                      {cleanSocialHandle && (
+                        <a
+                          href={activeSocialMeta.profileUrl(cleanSocialHandle)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 text-[11px] font-mono text-[#059669] hover:underline"
+                        >
+                          Check @{cleanSocialHandle}
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                      )}
+                    </div>
+                    <input
+                      type="text"
+                      value={socialHandle}
+                      onChange={(e) => setSocialHandle(e.target.value.replace(/\s+/g, ""))}
+                      placeholder={activeSocialMeta.placeholder}
+                      className="w-full h-10 px-3.5 bg-white border border-[#E5E7EB] text-sm font-mono text-[#0B0D12] placeholder:text-[#9CA3AF] focus:outline-none focus:border-[#0B0D12]"
+                    />
+                    <p className="text-[11px] text-[#64748B] mt-1.5">
+                      Enter a {activeSocialMeta.label} username to link creator fee claims.
+                    </p>
+                  </div>
+
+                  {/* 72h Social Claims Window Info */}
+                  <div className="flex items-start gap-2 pt-2 border-t border-[#E5E7EB] text-[11px] text-[#525B6C] leading-relaxed">
+                    <Shield className="w-3.5 h-3.5 text-[#059669] shrink-0 mt-0.5" />
+                    <span>
+                      The recipient has <strong className="text-[#0B0D12]">72 hours</strong> to verify their{" "}
+                      {activeSocialMeta.label} account and register a payout wallet via{" "}
+                      <Link to="/claims" className="text-[#059669] font-semibold hover:underline">
+                        MERIDIAN Social Claims
+                      </Link>
+                      . After that, unclaimed fees route to holders/burn.
+                    </span>
+                  </div>
+                </div>
+              )}
 
               {feeRoute === "other" && (
                 <div className="pt-2">
@@ -1007,7 +1289,15 @@ export function CreatePage() {
                 <div>
                   <dt className="text-[#6B7280] text-[11px]">Each trade</dt>
                   <dd className="font-semibold text-[#0B0D12] mt-0.5">
-                    {recipientPct}% to {feeRoute === "holders" ? "holders/burn" : "recipients"}, {protocolPct}% to MERIDIAN
+                    {recipientPct}% to{" "}
+                    {feeRoute === "holders"
+                      ? "holders/burn"
+                      : feeRoute === "social"
+                      ? cleanSocialHandle
+                        ? `${activeSocialMeta.label} (@${cleanSocialHandle})`
+                        : `${activeSocialMeta.label} creator`
+                      : "recipients"}
+                    , {protocolPct}% to MERIDIAN
                   </dd>
                 </div>
                 <div>
@@ -1021,24 +1311,24 @@ export function CreatePage() {
           </section>
 
           {/* STEP 4: ANTI-SNIPE */}
-          <section className="swiss-card rounded-3xl p-6 sm:p-7 space-y-3">
+          <section className="banknote-card p-6 sm:p-7 space-y-3">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <span className="w-7 h-7 rounded-full bg-[#0B0D12] text-white text-xs font-mono font-bold inline-flex items-center justify-center">
+                <span className="w-7 h-7 bg-[#0B3B2C] text-[#F2F6F3] text-xs font-mono font-bold inline-flex items-center justify-center">
                   4
                 </span>
                 <div>
-                  <h2 className="font-serif text-2xl text-[#0B0D12] leading-tight">Anti-snipe</h2>
-                  <span className="text-[11px] font-medium text-[#8A909E]">Optional</span>
+                  <h2 className="font-serif text-2xl text-[#0B3B2C] leading-tight">Anti-snipe</h2>
+                  <span className="text-[11px] font-mono text-[#5B786C]">Optional</span>
                 </div>
               </div>
 
-              <div className="inline-flex p-1 rounded-full bg-[#F3F4F6]">
+              <div className="inline-flex p-0.5 border border-[#CDDBD3] bg-[#F2F6F3]">
                 <button
                   type="button"
                   onClick={() => setAntiSnipe(false)}
-                  className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
-                    !antiSnipe ? "bg-white text-[#0B0D12] shadow-2xs" : "text-[#6B7280]"
+                  className={`px-4 py-1.5 text-xs font-mono font-semibold transition ${
+                    !antiSnipe ? "bg-white text-[#0B3B2C] border border-[#CDDBD3]" : "text-[#5B786C]"
                   }`}
                 >
                   Off
@@ -1046,8 +1336,8 @@ export function CreatePage() {
                 <button
                   type="button"
                   onClick={() => setAntiSnipe(true)}
-                  className={`px-4 py-1.5 rounded-full text-xs font-semibold transition ${
-                    antiSnipe ? "bg-violet-600 text-white shadow-2xs" : "text-[#6B7280]"
+                  className={`px-4 py-1.5 text-xs font-mono font-semibold transition ${
+                    antiSnipe ? "bg-[#0B3B2C] text-[#F2F6F3]" : "text-[#5B786C]"
                   }`}
                 >
                   On
@@ -1055,23 +1345,23 @@ export function CreatePage() {
               </div>
             </div>
 
-            <p className="text-xs text-[#525866] leading-relaxed">
-              Charge buys more just after launch: buys start at <strong className="text-[#0B0D12]">25%</strong> and
-              decay linearly down to your <strong className="text-[#0B0D12]">{feePct}%</strong> trade fee over the
+            <p className="text-xs text-[#4C6B5E] leading-relaxed">
+              Charge buys more just after launch: buys start at <strong className="text-[#0B3B2C]">25%</strong> and
+              decay linearly down to your <strong className="text-[#0B3B2C]">{feePct}%</strong> trade fee over the
               first 60 seconds. Sales never pay it, and neither does your first buy.
             </p>
           </section>
 
           {/* STEP 5: FIRST BUY */}
-          <section className="swiss-card rounded-3xl p-6 sm:p-7 space-y-4">
+          <section className="banknote-card p-6 sm:p-7 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-3">
-                <span className="w-7 h-7 rounded-full bg-[#0B0D12] text-white text-xs font-mono font-bold inline-flex items-center justify-center">
+                <span className="w-7 h-7 bg-[#0B3B2C] text-[#F2F6F3] text-xs font-mono font-bold inline-flex items-center justify-center">
                   5
                 </span>
                 <div>
-                  <h2 className="font-serif text-2xl text-[#0B0D12] leading-tight">First buy</h2>
-                  <span className="text-[11px] font-medium text-[#8A909E]">Optional</span>
+                  <h2 className="font-serif text-2xl text-[#0B3B2C] leading-tight">Dev buy</h2>
+                  <span className="text-[11px] font-mono text-[#5B786C]">Optional · Atomic first buy</span>
                 </div>
               </div>
 
@@ -1147,74 +1437,60 @@ export function CreatePage() {
           </section>
         </div>
 
-        {/* Sticky Right Montra-Style Preview */}
+        {/* Sticky Right Banknote Preview Card */}
         <aside aria-label="Preview" className="lg:col-span-4 lg:sticky lg:top-24 space-y-4">
-          <div className="swiss-card rounded-3xl p-6 space-y-5">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-700">Preview</div>
+          {/* Live Banknote Token Preview */}
+          <BanknoteTokenPreviewCard
+            symbol={symbol}
+            name={name}
+            imageURI={imageURI}
+            openingMarketCapUsd={openingMarketCapUsd}
+            anchorSymbol={anchorSymbol}
+            feePct={feePct}
+          />
 
-            <div className="flex items-center gap-3.5">
-              <TokenAvatar symbol={symbol || "MERIDIAN"} imageURI={imageURI} size="lg" />
-              <div className="min-w-0">
-                <div className="text-base font-bold text-[#0B0D12] truncate">{name || "Your token"}</div>
-                <div className="text-xs font-mono text-[#6B7280]">${symbol || "SYMBOL"}</div>
-                <div className="text-xs font-semibold text-[#0B0D12] mt-1">
-                  {formatUsd(openingMarketCapUsd)}{" "}
-                  <span className="font-normal text-[#6B7280]">opening market cap</span>
-                </div>
+          <div className="banknote-card p-5 space-y-4">
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-xs">
+              <div>
+                <dt className="text-[#5B786C] text-[11px]">Supply</dt>
+                <dd className="font-mono font-semibold text-[#0B3B2C] mt-0.5">{formatCompact(supplyNum)}</dd>
               </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 text-[11px]">
-              <span className="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 font-semibold text-emerald-800">
-                {feeRouteSummary}
-              </span>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#F8F9FA] border border-[#E6E7EC] font-medium text-[#374151]">
-                Paired with <StockBadge symbol={anchorSymbol} size="xs" /> {pairTicker}
-              </span>
-            </div>
-
-            <dl className="divide-y divide-[#F0F1F4] text-xs">
-              <div className="py-2.5 flex items-center justify-between">
-                <dt className="text-[#6B7280]">Opening price</dt>
-                <dd className="font-mono font-semibold text-[#0B0D12]">
-                  ${openingPriceUsd < 0.0001 ? openingPriceUsd.toExponential(2) : openingPriceUsd.toFixed(6)}
+              <div>
+                <dt className="text-[#5B786C] text-[11px]">Paired with</dt>
+                <dd className="font-mono font-semibold text-[#0B3B2C] mt-0.5">{pairTicker}</dd>
+              </div>
+              <div>
+                <dt className="text-[#5B786C] text-[11px]">Swap fee</dt>
+                <dd className="font-mono font-semibold text-[#0B3B2C] mt-0.5">{feePct}%</dd>
+              </div>
+              <div>
+                <dt className="text-[#5B786C] text-[11px]">Anti-snipe</dt>
+                <dd className={`font-mono font-semibold mt-0.5 ${antiSnipe ? "text-[#0F6B4E]" : "text-[#5B786C]"}`}>
+                  {antiSnipe ? `On · 25%→${feePct}%` : "Off"}
                 </dd>
               </div>
-              <div className="py-2.5 flex items-center justify-between">
-                <dt className="text-[#6B7280]">Trading fee</dt>
-                <dd className="font-mono font-semibold text-[#0B0D12]">{feePct}%</dd>
+              <div>
+                <dt className="text-[#5B786C] text-[11px]">Creator share</dt>
+                <dd className="font-mono font-semibold text-[#0B3B2C] mt-0.5 truncate">{feeRouteSummary}</dd>
               </div>
-              <div className="py-2.5 flex items-center justify-between">
-                <dt className="text-[#6B7280]">Anti-snipe</dt>
-                <dd className={`font-semibold ${antiSnipe ? "text-violet-700" : "text-[#6B7280]"}`}>
-                  {antiSnipe ? "On · 25%→" + feePct + "% (60s)" : "Off"}
-                </dd>
-              </div>
-              <div className="py-2.5 flex items-center justify-between">
-                <dt className="text-[#6B7280]">You get</dt>
-                <dd className="font-mono font-semibold text-[#0B0D12]">
-                  {estimatedFirstBuyTokens > 0
-                    ? `~${formatCompact(estimatedFirstBuyTokens)} ${symbol || "TOKEN"}`
-                    : "No first buy"}
-                </dd>
-              </div>
-              <div className="py-2.5 flex items-center justify-between">
-                <dt className="text-[#6B7280]">Supply</dt>
-                <dd className="font-mono font-semibold text-[#0B0D12]">{formatCompact(supplyNum)}</dd>
-              </div>
-              <div className="py-2.5 flex items-center justify-between">
-                <dt className="text-[#6B7280]">You send</dt>
-                <dd className="font-mono font-bold text-[#0B0D12]">
-                  {firstBuyNum > 0 ? `${initialBuy} ${pairTicker}` : `0 ${pairTicker}`}
-                </dd>
+              <div>
+                <dt className="text-[#5B786C] text-[11px]">Launch fee</dt>
+                <dd className="font-mono font-semibold text-[#0B3B2C] mt-0.5">0 {pairTicker}</dd>
               </div>
             </dl>
+
+            <div className="pt-3 border-t border-[#DCE8E1] flex items-baseline justify-between gap-2">
+              <span className="text-xs text-[#5B786C]">You send</span>
+              <span className="font-serif text-2xl text-[#0B3B2C] tabular-nums">
+                {firstBuyNum > 0 ? `${initialBuy} ${pairTicker}` : `0 ${pairTicker}`}
+              </span>
+            </div>
 
             {LAUNCHES_PAUSED ? (
               <button
                 type="button"
                 disabled
-                className="w-full py-3.5 rounded-full text-xs font-semibold bg-[#E6E7EC] text-[#6B7280] cursor-not-allowed flex items-center justify-center gap-2"
+                className="w-full py-3.5 text-xs font-mono uppercase tracking-[0.14em] font-semibold bg-[#DCE8E1] text-[#5B786C] cursor-not-allowed flex items-center justify-center gap-2"
               >
                 Launches paused · Coming soon
               </button>
@@ -1222,7 +1498,7 @@ export function CreatePage() {
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full swiss-btn-primary py-3.5 rounded-full text-xs font-semibold disabled:opacity-50 flex items-center justify-center gap-2"
+                className="w-full banknote-btn-primary py-3.5 text-xs font-mono uppercase tracking-[0.14em] font-semibold disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
                 {submitting ? "Launching on Ink..." : `Launch $${symbol || "TOKEN"} on Ink`}
@@ -1231,26 +1507,26 @@ export function CreatePage() {
               <button
                 type="button"
                 onClick={() => setShowConnectModal(true)}
-                className="w-full swiss-btn-primary py-3.5 rounded-full text-xs font-semibold"
+                className="w-full banknote-btn-primary py-3.5 text-xs font-mono uppercase tracking-[0.14em] font-semibold"
               >
                 Connect wallet
               </button>
             )}
 
             {statusMsg && (
-              <div className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2">
+              <div className="text-xs text-[#0F5C43] bg-[#E7F5EE] border border-[#B7CEC2] px-3 py-2">
                 {statusMsg}
               </div>
             )}
             {error && (
-              <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2 break-words">
+              <div className="text-xs text-red-700 bg-red-50 border border-red-200 px-3 py-2 break-words">
                 {error}
               </div>
             )}
 
-            <div className="flex items-start gap-2 text-[11px] text-[#6B7280] pt-1">
-              <Shield className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-              <span>Free to launch · plain ERC-20, no owner, mint, tax or pause.</span>
+            <div className="flex items-start gap-2 text-[11px] text-[#5B786C] pt-1">
+              <Shield className="w-3.5 h-3.5 text-[#0F6B4E] shrink-0 mt-0.5" />
+              <span>Free to launch · plain ERC-20, 100% locked V3 liquidity, no owner or tax.</span>
             </div>
           </div>
         </aside>

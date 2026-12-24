@@ -619,6 +619,92 @@ const DOC_PAGES: DocPageDef[] = [
     ),
   },
   {
+    slug: "v4-and-stealth",
+    group: "Under the hood",
+    title: "V4 Hooks, Social Claims & Stealth",
+    subtitle: "MERIDIAN's Uniswap V4 hook architecture, CREATE2 salt mining, 72h Social Claims escrow, and EIP-5564 Stealth Registry.",
+    toc: [
+      { id: "v4-ink-core", label: "Official Ink V4 contracts" },
+      { id: "v4-hook-miner", label: "MeridianV4Hook & CREATE2 miner" },
+      { id: "stealth-registry", label: "EIP-5564 Stealth Registry" },
+    ],
+    render: ({ chainId, copied, copy }) => (
+      <div className="space-y-5 text-sm sm:text-[15px] leading-relaxed text-[#374151]">
+        <Callout title="Status: Compiled & Unit-Tested (Pre-Mainnet Audit)">
+          Production launches and swaps currently run live on{" "}
+          <strong className="text-[#0B0D12]">MERIDIAN V3 (Uniswap V3)</strong>. The V4 Hook, V4 Factory,
+          CREATE2 Hook Miner, and Stealth Registry below are compiled and covered by 6/6 Hardhat unit
+          tests, awaiting final audit before Ink Mainnet deployment.
+        </Callout>
+
+        <SectionHeading id="v4-ink-core">Official Ink V4 contracts</SectionHeading>
+        <p>
+          Uniswap V4 core singletons are already deployed on Ink Mainnet (Chain ID{" "}
+          <code className="font-mono text-xs bg-[#F3F4F6] px-1.5 py-0.5 rounded">57073</code>).
+          MERIDIAN&apos;s V4 launcher targets these official addresses directly:
+        </p>
+        <div className="space-y-2.5">
+          {[
+            ["Uniswap V4 PoolManager", "0x360e68faccca8ca495c1b759fd9eee466db9fb32", "Singleton V4 pool ledger & flash accounting"],
+            ["Uniswap V4 PositionManager", "0x1b35d13a2e2528f192637f14b05f0dc0e7deb566", "V4 concentrated liquidity NFT position manager"],
+            ["Uniswap V4 UniversalRouter", "0x112908dac86e20e7241b0927479ea3bf935d1fa0", "Unified V3 + V4 swap router on Ink Mainnet"],
+            ["Uniswap V4 Quoter", "0x8928074CA1b241D8Ec02815881c1Af11E8bC5219", "Off-chain dynamic hook fee quote simulator"],
+          ].map(([label, addr, note]) => (
+            <ContractRow
+              key={label}
+              label={label}
+              addr={addr}
+              note={note}
+              chainId={chainId}
+              copied={copied}
+              copy={copy}
+            />
+          ))}
+        </div>
+
+        <SectionHeading id="v4-hook-miner">MeridianV4Hook &amp; CREATE2 miner</SectionHeading>
+        <ul className="list-disc pl-5 space-y-2">
+          <li>
+            <strong className="text-[#0B0D12]">Dynamic Anti-Snipe Decay</strong>:{" "}
+            <code className="font-mono text-xs bg-[#F3F4F6] px-1.5 py-0.5 rounded">MeridianV4Hook.beforeSwap</code>{" "}
+            returns a live decaying fee (25% down to base fee over 60 seconds) with{" "}
+            <code className="font-mono text-xs bg-[#F3F4F6] px-1.5 py-0.5 rounded">OVERRIDE_FEE_FLAG (0x400000)</code>.
+          </li>
+          <li>
+            <strong className="text-[#0B0D12]">CREATE2 Permission Bitmask</strong>: Uniswap V4 encodes hook
+            permissions in the lower 14 bits of the hook contract address.{" "}
+            <code className="font-mono text-xs bg-[#F3F4F6] px-1.5 py-0.5 rounded">mine-v4-hook-salt.ts</code>{" "}
+            mines a deterministic salt for{" "}
+            <code className="font-mono text-xs bg-[#F3F4F6] px-1.5 py-0.5 rounded">MeridianCreate2Deployer</code>{" "}
+            matching <code className="font-mono text-xs bg-[#F3F4F6] px-1.5 py-0.5 rounded">BEFORE_SWAP | AFTER_SWAP (0x00C0)</code>.
+          </li>
+          <li>
+            <strong className="text-[#0B0D12]">72h Social Claims Escrow</strong>: Creators launching with
+            an X, Kick, Twitch, or GitHub handle have 72 hours to verify and bind a payout wallet via{" "}
+            <Link to="/claims" className="text-emerald-700 font-semibold hover:underline">
+              /claims
+            </Link>{" "}
+            before unclaimed fees sweep to the holders/burn fallback sink.
+          </li>
+        </ul>
+
+        <SectionHeading id="stealth-registry">EIP-5564 Stealth Registry</SectionHeading>
+        <p>
+          <code className="font-mono text-xs bg-[#F3F4F6] px-1.5 py-0.5 rounded">MeridianStealthRegistry.sol</code>{" "}
+          implements an EIP-5564 / EIP-6538 inspired 66-byte compressed{" "}
+          <code className="font-mono text-xs bg-[#F3F4F6] px-1.5 py-0.5 rounded">spending + viewing</code>{" "}
+          stealth meta-address registry and atomic ETH / ERC-20 stealth announcer so creators can opt
+          into private fee payouts without linking their main wallet on-chain. Try the interactive
+          simulator and stealth format previewer at{" "}
+          <Link to="/v4" className="text-emerald-700 font-semibold hover:underline">
+            /v4
+          </Link>
+          .
+        </p>
+      </div>
+    ),
+  },
+  {
     slug: "security",
     group: "Under the hood",
     title: "Security & Trust",

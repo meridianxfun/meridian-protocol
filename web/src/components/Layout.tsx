@@ -185,104 +185,114 @@ export function Layout({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAFAF8] text-[#0B0D12] flex flex-col relative">
-      {/* Subtle Swiss architectural ambient tint */}
+    <div className="min-h-screen meridian-guilloche-bg text-[#0B0D12] flex flex-col relative">
+      {/* Subtle Ink-Indigo Celestial Ambient Tint */}
       <div
         aria-hidden
         className="pointer-events-none fixed inset-x-0 top-0 h-72 opacity-60 z-0 meridian-ambient"
         style={{
           background:
-            "radial-gradient(ellipse 65% 50% at 50% -15%, rgba(16,185,129,0.10), rgba(109,40,217,0.06) 55%, transparent 100%)",
+            "radial-gradient(ellipse 65% 50% at 50% -15%, rgba(88,66,214,0.10), rgba(15,118,110,0.05) 55%, transparent 100%)",
         }}
       />
 
-      {/* Crisp Sticky Light Header */}
-      <header className="sticky top-0 z-30 w-full border-b border-[#E6E7EC] bg-[#FAFAF8]/85 backdrop-blur-xl">
+      {/* Crisp Sticky Banknote Header */}
+      <header className="sticky top-0 z-30 w-full border-b border-[#E5E7EB] bg-white/95 backdrop-blur-xl">
         <div className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2">
           <div className="flex items-center gap-3 xl:gap-6 min-w-0 shrink-0">
-            <Link to="/" aria-label="MERIDIAN home" className="hover:opacity-85 transition shrink-0">
-              <OnyxWordmark className="text-[13px] sm:text-base" />
+            <Link to="/" aria-label="MERIDIAN home" className="inline-flex items-center hover:opacity-85 transition shrink-0">
+              <OnyxWordmark className="text-sm sm:text-base" />
             </Link>
 
             <nav className="hidden lg:flex items-center gap-0.5">
               <Link
                 to="/tokens"
-                className={`px-2.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
+                className={`px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
                   isTokens
                     ? "bg-[#0B0D12] text-white"
-                    : "text-[#525866] hover:text-[#0B0D12] hover:bg-black/[0.04]"
+                    : "text-[#4A5266] hover:text-[#0B0D12] hover:bg-[#0B0D12]/[0.06]"
                 }`}
               >
                 {t("Markets", "市场")}
               </Link>
               <Link
                 to="/swap"
-                className={`px-2.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
+                className={`px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
                   isSwap
                     ? "bg-[#0B0D12] text-white"
-                    : "text-[#525866] hover:text-[#0B0D12] hover:bg-black/[0.04]"
+                    : "text-[#4A5266] hover:text-[#0B0D12] hover:bg-[#0B0D12]/[0.06]"
                 }`}
               >
                 {t("Swap", "兑换")}
               </Link>
               <Link
                 to="/perps"
-                className={`px-2.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
+                className={`px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
                   isPerps
                     ? "bg-[#0B0D12] text-white"
-                    : "text-[#525866] hover:text-[#0B0D12] hover:bg-black/[0.04]"
+                    : "text-[#4A5266] hover:text-[#0B0D12] hover:bg-[#0B0D12]/[0.06]"
                 }`}
               >
                 {t("Perps", "永续")}
               </Link>
               <Link
                 to="/pools"
-                className={`px-2.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
+                className={`px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
                   isPools
                     ? "bg-[#0B0D12] text-white"
-                    : "text-[#525866] hover:text-[#0B0D12] hover:bg-black/[0.04]"
+                    : "text-[#4A5266] hover:text-[#0B0D12] hover:bg-[#0B0D12]/[0.06]"
                 }`}
               >
                 {t("LP", "流动性")}
               </Link>
               <Link
                 to="/deepx"
-                className={`px-2.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
+                className={`px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
                   isVaults
                     ? "bg-[#0B0D12] text-white"
-                    : "text-[#525866] hover:text-[#0B0D12] hover:bg-black/[0.04]"
+                    : "text-[#4A5266] hover:text-[#0B0D12] hover:bg-[#0B0D12]/[0.06]"
                 }`}
               >
                 {t("Vaults", "金库")}
               </Link>
               <Link
                 to="/stake"
-                className={`px-2.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
+                className={`px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
                   isStake
                     ? "bg-[#0B0D12] text-white"
-                    : "text-[#059669] hover:text-[#047857] hover:bg-emerald-50"
+                    : "text-[#5842D6] hover:text-[#0B0D12] hover:bg-[#5842D6]/[0.07]"
                 }`}
               >
                 {t("Stake", "质押")}
               </Link>
               <Link
                 to="/create"
-                className={`px-2.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
+                className={`px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
                   isCreate
                     ? "bg-[#0B0D12] text-white"
-                    : "text-[#525866] hover:text-[#0B0D12] hover:bg-black/[0.04]"
+                    : "text-[#4A5266] hover:text-[#0B0D12] hover:bg-[#0B0D12]/[0.06]"
                 }`}
               >
                 {t("Launch", "发射")}
+              </Link>
+              <Link
+                to="/profile"
+                className={`px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
+                  isProfile
+                    ? "bg-[#0B0D12] text-white"
+                    : "text-[#4A5266] hover:text-[#0B0D12] hover:bg-[#0B0D12]/[0.06]"
+                }`}
+              >
+                {t("Profile", "我的资产")}
               </Link>
               <div className="relative">
                 <button
                   type="button"
                   onClick={() => setMoreMenuOpen((v) => !v)}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition ${
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold whitespace-nowrap transition ${
                     isTools || isBurn || isLeaderboard || isAnalytics || isFlywheel
                       ? "bg-[#0B0D12] text-white"
-                      : "text-[#525866] hover:text-[#0B0D12] hover:bg-black/[0.04]"
+                      : "text-[#4A5266] hover:text-[#0B0D12] hover:bg-[#0B0D12]/[0.06]"
                   }`}
                 >
                   {t("More", "更多")}
@@ -302,6 +312,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                         { to: "/tools", label: t("On-Chain Tools", "链上工具箱"), sub: t("Wrap, Burn, Airdrop", "封装 · 销毁 · 空投"), active: isTools },
                         { to: "/burn", label: t("Burn Dashboard", "销毁看板"), sub: t("$MRDN supply burn", "$MRDN 永久销毁"), active: isBurn },
                         { to: "/leaderboard", label: t("Season 1 Points", "第一季积分"), sub: t("Live leaderboard", "实时排行榜"), active: isLeaderboard },
+                        { to: "/claims", label: t("Social Claims & V4", "社交领取与 V4"), sub: t("X, Kick, V4 & Stealth", "社交分润 · V4 · 隐私"), active: location.pathname.startsWith("/claims") || location.pathname.startsWith("/v4") },
                         { to: "/docs", label: t("Docs & Contracts", "协议文档"), sub: t("Ink Mainnet ABIs", "Ink 主网合约"), active: location.pathname.startsWith("/docs") },
                       ].map((item) => (
                         <Link
@@ -332,7 +343,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               onClick={toggleLang}
               aria-label={lang === "zh" ? "Switch to English" : "切换至中文"}
               title={lang === "zh" ? "Switch to English" : "切换至中文"}
-              className="hidden sm:inline-flex items-center gap-1 px-2.5 h-8 rounded-full bg-white hover:bg-[#F3F4F6] border border-[#E2E4EA] text-[11px] font-semibold text-[#525866] hover:text-[#0B0D12] transition shadow-2xs shrink-0"
+              className="hidden sm:inline-flex items-center gap-1 px-2.5 h-9 bg-white/85 hover:bg-white border border-[#C6D8CE] text-[11px] font-mono font-semibold text-[#3D5A4E] hover:text-[#0B3B2C] transition shrink-0"
             >
               <Globe className="w-3 h-3" />
               <span>{lang === "zh" ? "EN" : "中文"}</span>
@@ -344,7 +355,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               onClick={toggleTheme}
               aria-label={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
               title={theme === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode"}
-              className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-white hover:bg-[#F3F4F6] border border-[#E2E4EA] text-[#525866] hover:text-[#0B0D12] transition shadow-2xs shrink-0"
+              className="inline-flex items-center justify-center w-9 h-9 bg-white/85 hover:bg-white border border-[#C6D8CE] text-[#3D5A4E] hover:text-[#0B3B2C] transition shrink-0"
             >
               {theme === "dark" ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5" />}
             </button>
@@ -353,7 +364,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setXStocksOpen(true)}
-              className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-white hover:bg-[#F3F4F6] border border-[#E2E4EA] text-[#059669] transition shadow-2xs shrink-0 whitespace-nowrap"
+              className="hidden xl:inline-flex items-center gap-1.5 px-3 h-9 text-xs font-mono font-semibold bg-white/85 hover:bg-white border border-[#C6D8CE] text-[#0F6B4E] transition shrink-0 whitespace-nowrap"
             >
               <ShieldCheck className="w-3.5 h-3.5" />
               xStocks
@@ -365,7 +376,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 type="button"
                 onClick={() => setChainMenuOpen((v) => !v)}
                 aria-label={`Network: ${activeChain.name}`}
-                className="inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 rounded-full text-xs font-semibold bg-white hover:bg-[#F3F4F6] border border-[#E2E4EA] text-[#0B0D12] transition"
+                className="inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 h-9 text-xs font-semibold bg-white/85 hover:bg-white border border-[#C6D8CE] text-[#0B3B2C] transition"
               >
                 <img
                   src="/logos/ink.svg"
@@ -373,12 +384,12 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   className="w-4 h-4 rounded-full object-cover shrink-0"
                 />
                 <span className="hidden sm:inline">{activeChain.name}</span>
-                <ChevronDown className="hidden sm:block w-3 h-3 text-[#525866]" />
+                <ChevronDown className="hidden sm:block w-3 h-3 text-[#4C6B5E]" />
               </button>
 
               {chainMenuOpen && (
                 <div
-                  className="absolute right-0 mt-2 w-48 rounded-2xl bg-white border border-[#E2E4EA] p-1.5 shadow-xl z-40"
+                  className="absolute right-0 mt-1.5 w-48 bg-white border border-[#C6D8CE] p-1 shadow-xl z-40"
                   onMouseLeave={() => setChainMenuOpen(false)}
                 >
                   {SUPPORTED_CHAINS.map((c) => (
@@ -389,17 +400,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
                         switchChain(c.id);
                         setChainMenuOpen(false);
                       }}
-                      className={`w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs transition ${
+                      className={`w-full flex items-center justify-between px-3 py-2 text-xs transition ${
                         c.id === selectedChainId
-                          ? "bg-[#F3F4F6] text-[#0B0D12] font-semibold"
-                          : "text-[#525866] hover:bg-[#F8F9FA] hover:text-[#0B0D12]"
+                          ? "bg-[#E7F5EE] text-[#0B3B2C] font-semibold"
+                          : "text-[#3D5A4E] hover:bg-[#F2F6F3] hover:text-[#0B3B2C]"
                       }`}
                     >
                       <span className="flex items-center gap-2">
                         <img src="/logos/ink.svg" alt="Ink" className="w-4 h-4 rounded-full object-cover" />
                         {c.name}
                       </span>
-                      <span className="text-[10px] font-mono text-[#8A909E]">{c.id}</span>
+                      <span className="text-[10px] font-mono text-[#5B786C]">{c.id}</span>
                     </button>
                   ))}
                 </div>
@@ -408,21 +419,21 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
             {/* Connect / Account */}
             {isConnected && address ? (
-              <div className="inline-flex items-center gap-1 rounded-full bg-white border border-[#E2E4EA] px-2.5 sm:pl-3 sm:pr-1.5 py-1.5 sm:py-1 shadow-2xs shrink-0">
+              <div className="inline-flex items-center gap-1 bg-white/90 border border-[#C6D8CE] px-2.5 sm:pl-3 sm:pr-1.5 h-9 shrink-0">
                 <Link
                   to="/profile"
                   className="inline-flex items-center gap-1.5 hover:opacity-80 transition sm:mr-1"
                   title={privyUserLabel ? `${privyUserLabel} · Open Profile` : "Open Profile"}
                 >
-                  <span className="w-2 h-2 rounded-full bg-[#059669] shrink-0" />
-                  <span className="text-[11px] sm:text-xs font-mono font-medium text-[#0B0D12] whitespace-nowrap">
+                  <span className="w-2 h-2 rounded-full bg-[#0F6B4E] shrink-0" />
+                  <span className="text-[11px] sm:text-xs font-mono font-medium text-[#0B3B2C] whitespace-nowrap">
                     {shortAddr(address)}
                   </span>
                 </Link>
                 <Link
                   to="/profile?tab=send"
                   title="Send Token"
-                  className="hidden sm:inline-flex p-1 rounded-full text-[#525866] hover:text-emerald-700 hover:bg-emerald-50 transition"
+                  className="hidden sm:inline-flex p-1 text-[#4C6B5E] hover:text-[#0F6B4E] hover:bg-[#E7F5EE] transition"
                 >
                   <Send className="w-3 h-3" />
                 </Link>
@@ -431,7 +442,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     type="button"
                     onClick={() => exportWallet().catch(() => {})}
                     title="Export Private Key (Privy)"
-                    className="hidden sm:inline-flex p-1 rounded-full text-[#525866] hover:text-amber-700 hover:bg-amber-50 transition"
+                    className="hidden sm:inline-flex p-1 text-[#4C6B5E] hover:text-amber-700 hover:bg-amber-50 transition"
                   >
                     <KeyRound className="w-3 h-3" />
                   </button>
@@ -440,7 +451,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   type="button"
                   onClick={disconnect}
                   title="Disconnect"
-                  className="hidden sm:inline-flex p-1 rounded-full text-[#525866] hover:text-[#0B0D12] hover:bg-black/5 transition"
+                  className="hidden sm:inline-flex p-1 text-[#4C6B5E] hover:text-[#0B3B2C] hover:bg-black/5 transition"
                 >
                   <LogOut className="w-3 h-3" />
                 </button>
@@ -449,7 +460,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
               <button
                 type="button"
                 onClick={() => setShowConnectModal(true)}
-                className="swiss-btn-primary px-3.5 sm:px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap shrink-0"
+                className="banknote-btn-primary px-4 sm:px-5 h-9 text-[11px] font-mono uppercase tracking-[0.14em] font-semibold whitespace-nowrap shrink-0"
               >
                 {privyEnabled ? t("Sign in", "登录") : t("Connect", "连接钱包")}
               </button>
@@ -468,31 +479,41 @@ export function Layout({ children }: { children: React.ReactNode }) {
         </div>
       </header>
 
-      {/* Slide-Over Mobile Menu Drawer */}
+      {/* Slide-Over Mobile Menu Drawer — Clean Grouped Banknote Layout */}
       {drawerOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex justify-end lg:hidden"
+          className="fixed inset-0 z-50 bg-[#0B0D12]/45 backdrop-blur-xs flex justify-end lg:hidden"
           onClick={() => setDrawerOpen(false)}
         >
           <div
-            className="w-[84%] max-w-sm h-full bg-[#FAFAF8] border-l border-[#E6E7EC] shadow-2xl flex flex-col justify-between p-5 overflow-y-auto"
+            className="w-[86%] max-w-[340px] h-full bg-white border-l border-[#E5E7EB] shadow-2xl flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="space-y-6">
-              <div className="flex items-center justify-between">
-                <Link to="/" onClick={() => setDrawerOpen(false)}>
-                  <OnyxWordmark className="text-base" />
-                </Link>
-                <button
-                  type="button"
-                  aria-label="Close menu"
-                  onClick={() => setDrawerOpen(false)}
-                  className="p-2 rounded-full text-[#525866] hover:text-[#0B0D12] hover:bg-black/5 transition"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
+            {/* Fixed Top Drawer Header (never clipped) */}
+            <div className="shrink-0 px-4 pt-4 pb-3 border-b border-[#E5E7EB] bg-[#FAFAFB] flex items-center justify-between gap-2">
+              <Link
+                to="/"
+                onClick={() => setDrawerOpen(false)}
+                className="inline-flex items-center gap-2"
+              >
+                <OnyxWordmark className="text-sm" />
+                <span className="text-[9px] font-mono uppercase tracking-[0.14em] px-1.5 py-0.5 bg-[#0B0D12] text-white">
+                  V2
+                </span>
+              </Link>
+              <button
+                type="button"
+                aria-label="Close menu"
+                onClick={() => setDrawerOpen(false)}
+                className="w-8 h-8 inline-flex items-center justify-center border border-[#E5E7EB] bg-white text-[#4A5266] hover:text-[#0B0D12] transition"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
 
+            {/* Scrollable Body */}
+            <div className="flex-1 overflow-y-auto px-4 py-3.5 space-y-4">
+              {/* Compact Search */}
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -502,25 +523,26 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 }}
                 className="relative"
               >
-                <Search className="w-4 h-4 text-[#8A909E] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-[#646B7D] absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={drawerSearch}
                   onChange={(e) => setDrawerSearch(e.target.value)}
-                  placeholder={t("Search tokens...", "搜索代币...")}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-full bg-white border border-[#E2E4EA] text-sm text-[#0B0D12] placeholder:text-[#8A909E] focus:outline-none focus:border-[#0B0D12]"
+                  placeholder={t("Search tokens or pairs...", "搜索代币或交易对...")}
+                  className="w-full h-9 pl-9 pr-3 bg-white border border-[#E5E7EB] text-xs text-[#0B0D12] placeholder:text-[#8D93A5] focus:outline-none focus:border-[#0B0D12]"
                 />
               </form>
 
+              {/* Connected Wallet Card */}
               {isConnected && address && (
-                <div className="rounded-2xl bg-white border border-[#E2E4EA] p-3 space-y-2.5">
+                <div className="bg-white border border-[#E5E7EB] p-3 space-y-2">
                   <div className="flex items-center justify-between gap-2">
                     <Link
                       to="/profile"
                       onClick={() => setDrawerOpen(false)}
-                      className="inline-flex items-center gap-2 text-xs font-mono font-semibold text-[#0B0D12]"
+                      className="inline-flex items-center gap-1.5 text-xs font-mono font-semibold text-[#0B0D12]"
                     >
-                      <span className="w-2 h-2 rounded-full bg-[#059669]" />
+                      <span className="w-2 h-2 rounded-full bg-[#0F766E]" />
                       {shortAddr(address)}
                     </Link>
                     <button
@@ -529,20 +551,20 @@ export function Layout({ children }: { children: React.ReactNode }) {
                         disconnect();
                         setDrawerOpen(false);
                       }}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold text-[#525866] hover:text-[#0B0D12] bg-[#F3F4F6]"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 border border-[#E5E7EB] text-[10px] font-mono text-[#4A5266] hover:text-[#0B0D12]"
                     >
                       <LogOut className="w-3 h-3" />
-                      {t("Disconnect", "断开连接")}
+                      {t("Logout", "断开")}
                     </button>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5">
                     <Link
                       to="/profile?tab=send"
                       onClick={() => setDrawerOpen(false)}
-                      className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl bg-emerald-50 text-emerald-700 text-xs font-semibold"
+                      className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 bg-[#F2F0FA] border border-[#E5E7EB] text-[#5842D6] text-[11px] font-semibold"
                     >
-                      <Send className="w-3.5 h-3.5" />
-                      {t("Send Token", "发送代币")}
+                      <Send className="w-3 h-3" />
+                      {t("Send", "转账")}
                     </Link>
                     {hasEmbeddedWallet && (
                       <button
@@ -551,55 +573,93 @@ export function Layout({ children }: { children: React.ReactNode }) {
                           setDrawerOpen(false);
                           exportWallet().catch(() => {});
                         }}
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-xl bg-amber-50 text-amber-700 text-xs font-semibold"
+                        className="flex-1 inline-flex items-center justify-center gap-1 py-1.5 bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-semibold"
                       >
-                        <KeyRound className="w-3.5 h-3.5" />
-                        {t("Export Key", "导出私钥")}
+                        <KeyRound className="w-3 h-3" />
+                        {t("Export Key", "私钥")}
                       </button>
                     )}
                   </div>
                 </div>
               )}
 
-              <nav className="flex flex-col space-y-1">
-                {[
-                  { label: t("Markets", "市场"), to: "/tokens" },
-                  { label: t("Swap", "兑换"), to: "/swap" },
-                  { label: t("Perps (Hyperliquid)", "永续合约 (Perps)"), to: "/perps" },
-                  { label: t("Add LP (Pools)", "添加流动性 (LP)"), to: "/pools" },
-                  { label: t("Tools", "链上工具箱"), to: "/tools" },
-                  { label: t("MeridianX Vaults", "MeridianX 杠杆金库"), to: "/deepx" },
-                  { label: t("Stake $MRDN", "质押 $MRDN"), to: "/stake" },
-                  { label: t("Buyback & Burn", "回购与销毁"), to: "/burn" },
-                  { label: t("Flywheel", "飞轮机制"), to: "/flywheel" },
-                  { label: t("Protocol Analytics", "协议数据看板"), to: "/analytics" },
-                  { label: t("Points & Leaderboard", "积分与排行榜"), to: "/leaderboard" },
-                  { label: t("Launch", "发射代币"), to: "/create" },
-                  { label: t("Profile", "我的资产"), to: "/profile" },
-                  { label: t("Docs", "协议文档"), to: "/docs" },
-                ].map((item) => (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => setDrawerOpen(false)}
-                    className={`px-3 py-3 rounded-xl text-base font-medium transition ${
-                      location.pathname.startsWith(item.to)
-                        ? "bg-[#0B0D12] text-white"
-                        : "text-[#0B0D12] hover:bg-black/[0.04]"
-                    }`}
-                  >
-                    {item.label}
-                  </Link>
-                ))}
-              </nav>
+              {/* Grouped Compact Navigation */}
+              {(
+                [
+                  {
+                    heading: t("TRADE", "交易"),
+                    items: [
+                      { label: t("Markets", "市场"), sub: t("Live Ink tokens", "Ink 实时市场"), to: "/tokens" },
+                      { label: t("Swap", "兑换"), sub: t("V3 instant route", "V3 极速兑换"), to: "/swap" },
+                      { label: t("Bridge", "跨链桥"), sub: t("16+ chains ↔ Ink", "16+ 公链跨链"), to: "/bridge" },
+                      { label: t("Perps", "永续合约"), sub: t("Up to 40× Hyperliquid", "最高 40× 杠杆"), to: "/perps" },
+                    ],
+                  },
+                  {
+                    heading: t("LAUNCH & EARN", "发射与收益"),
+                    items: [
+                      { label: t("Launch Token", "发射代币"), sub: t("100% locked V3 LP", "100% 锁池发射"), to: "/create" },
+                      { label: t("CLMM Pools", "集中流动性"), sub: t("Add & manage LP", "添加与管理 LP"), to: "/pools" },
+                      { label: t("Vaults", "杠杆金库"), sub: t("3× / 5× xStocks", "3× / 5× 美股金库"), to: "/deepx" },
+                      { label: t("Stake $MRDN", "质押 $MRDN"), sub: t("On-chain staking", "链上质押分红"), to: "/stake" },
+                    ],
+                  },
+                  {
+                    heading: t("PROTOCOL", "协议与工具"),
+                    items: [
+                      { label: t("Profile", "我的资产"), sub: t("Portfolio & rewards", "资产与收益"), to: "/profile" },
+                      { label: t("Tools", "链上工具"), sub: t("Wrap, Burn, Multisend", "工具箱"), to: "/tools" },
+                      { label: t("Burn", "回购销毁"), sub: t("$MRDN burn ledger", "销毁账本"), to: "/burn" },
+                      { label: t("Flywheel", "飞轮机制"), sub: t("Protocol loop", "协议飞轮"), to: "/flywheel" },
+                      { label: t("Analytics", "数据看板"), sub: t("TVL & volume", "实时数据"), to: "/analytics" },
+                      { label: t("Leaderboard", "排行榜"), sub: t("Points & ranks", "积分排行"), to: "/leaderboard" },
+                      { label: t("Social Claims & V4", "社交领取与 V4"), sub: t("X, Kick & V4 hooks", "社交分润与 V4"), to: "/claims" },
+                      { label: t("Docs", "协议文档"), sub: t("Contracts & guides", "合约与指南"), to: "/docs" },
+                    ],
+                  },
+                ] as const
+              ).map((group) => (
+                <div key={group.heading} className="space-y-1.5">
+                  <div className="text-[9.5px] font-mono font-bold uppercase tracking-[0.18em] text-[#646B7D] px-1">
+                    {group.heading}
+                  </div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {group.items.map((item) => {
+                      const active = location.pathname.startsWith(item.to);
+                      return (
+                        <Link
+                          key={item.to}
+                          to={item.to}
+                          onClick={() => setDrawerOpen(false)}
+                          className={`px-2.5 py-2 border text-left transition ${
+                            active
+                              ? "bg-[#0B0D12] text-white border-[#0B0D12]"
+                              : "bg-white/90 text-[#0B0D12] border-[#E5E7EB] hover:border-[#0B0D12]"
+                          }`}
+                        >
+                          <div className="text-xs font-semibold leading-tight truncate">{item.label}</div>
+                          <div
+                            className={`text-[10px] leading-tight mt-0.5 truncate ${
+                              active ? "text-[#CBD5E1]" : "text-[#646B7D]"
+                            }`}
+                          >
+                            {item.sub}
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
             </div>
 
-            <div className="space-y-2.5 pt-4 border-t border-[#E6E7EC]">
+            {/* Fixed Bottom Utility Bar */}
+            <div className="shrink-0 px-4 py-3 border-t border-[#E5E1D8] bg-[#FAF8F4] space-y-2">
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={toggleTheme}
-                  className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full bg-white border border-[#E2E4EA] text-xs font-semibold text-[#0B0D12] transition"
+                  className="inline-flex items-center justify-center gap-1.5 h-9 bg-white border border-[#E5E7EB] text-xs font-mono font-semibold text-[#0B0D12] transition"
                 >
                   {theme === "dark" ? <Sun className="w-3.5 h-3.5 text-amber-400" /> : <Moon className="w-3.5 h-3.5" />}
                   {theme === "dark" ? t("Light", "浅色") : t("Dark", "深色")}
@@ -607,35 +667,41 @@ export function Layout({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={toggleLang}
-                  className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-full bg-white border border-[#E2E4EA] text-xs font-semibold text-[#0B0D12] transition"
+                  className="inline-flex items-center justify-center gap-1.5 h-9 bg-white border border-[#E5E7EB] text-xs font-mono font-semibold text-[#0B0D12] transition"
                 >
                   <Globe className="w-3.5 h-3.5" />
                   {lang === "zh" ? "English" : "中文"}
                 </button>
               </div>
+              {!isConnected && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    setShowConnectModal(true);
+                  }}
+                  className="w-full banknote-btn-primary h-10 text-xs font-mono uppercase tracking-[0.14em] font-semibold"
+                >
+                  {privyEnabled ? t("Sign in", "登录") : t("Connect wallet", "连接钱包")}
+                </button>
+              )}
               <div className="grid grid-cols-2 gap-2">
-              <a
-                href="https://github.com/meridianxfun/meridian-protocol"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-full bg-white border border-[#E2E4EA] hover:border-[#0B0D12]/30 text-xs font-semibold text-[#0B0D12] transition"
-              >
-                <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current">
-                  <path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12" />
-                </svg>
-                GitHub
-              </a>
-              <a
-                href="https://x.com/Meridianfun"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-full bg-white border border-[#E2E4EA] hover:border-[#0B0D12]/30 text-xs font-semibold text-[#0B0D12] transition"
-              >
-                <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-current">
-                  <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
-                </svg>
-                X
-              </a>
+                <a
+                  href="https://github.com/meridianxfun/meridian-protocol"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 h-8 bg-white border border-[#E5E7EB] hover:border-[#0B0D12] text-[11px] font-mono font-semibold text-[#4A5266] hover:text-[#0B0D12] transition"
+                >
+                  GitHub
+                </a>
+                <a
+                  href="https://x.com/Meridianfun"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center justify-center gap-1.5 h-8 bg-white border border-[#E5E7EB] hover:border-[#0B0D12] text-[11px] font-mono font-semibold text-[#4A5266] hover:text-[#0B0D12] transition"
+                >
+                  @Meridianfun
+                </a>
               </div>
             </div>
           </div>
@@ -646,7 +712,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
       <LiveActivityTape />
 
       {/* Page Body */}
-      <div className="flex-1 w-full pb-24 md:pb-12 relative z-10">
+      <div className="flex-1 w-full pb-32 md:pb-12 relative z-10">
         {children}
       </div>
 
