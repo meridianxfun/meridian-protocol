@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { formatEther, parseEther, parseUnits, zeroAddress, type Address } from "viem";
+import { formatUnits, parseUnits, zeroAddress, type Address } from "viem";
 import { ArrowDownUp, CheckCircle2, ExternalLink, Loader2, Sparkles, RefreshCw } from "lucide-react";
 import { useWallet } from "../context/WalletContext";
 import { ANCHOR_TOKEN_ABI } from "../config/abis";
@@ -13,6 +13,8 @@ import {
 interface V4PoolItem {
   token: Address;
   quoteToken: Address;
+  quoteSymbol: string;
+  quoteDecimals: number;
   poolId: `0x${string}`;
   name: string;
   symbol: string;
@@ -70,13 +72,23 @@ export function V4DirectSwapPanel({ initialV4Token }: { initialV4Token?: string 
         const baseFee = Number(rec[4]);
         const antiSnipe = Boolean(rec[5]);
 
-        const [name, symbol, liveFee, swapCount] = await Promise.all([
+        const [name, symbol, quoteSymbol, quoteDecimals, liveFee, swapCount] = await Promise.all([
           publicClient
             .readContract({ address: tokenAddr, abi: ANCHOR_TOKEN_ABI, functionName: "name" })
             .catch(() => "V4 Token"),
           publicClient
             .readContract({ address: tokenAddr, abi: ANCHOR_TOKEN_ABI, functionName: "symbol" })
             .catch(() => "V4"),
+          quoteToken === zeroAddress
+            ? Promise.resolve("ETH")
+            : publicClient
+                .readContract({ address: quoteToken, abi: ANCHOR_TOKEN_ABI, functionName: "symbol" })
+                .catch(() => "QUOTE"),
+          quoteToken === zeroAddress
+            ? Promise.resolve(18)
+            : publicClient
+                .readContract({ address: quoteToken, abi: ANCHOR_TOKEN_ABI, functionName: "decimals" })
+                .catch(() => 18),
           publicClient
             .readContract({
               address: MERIDIAN_V4_ADDRESSES.hook,
@@ -98,6 +110,8 @@ export function V4DirectSwapPanel({ initialV4Token }: { initialV4Token?: string 
         items.push({
           token: tokenAddr,
           quoteToken,
+          quoteSymbol: String(quoteSymbol),
+          quoteDecimals: Number(quoteDecimals),
           poolId,
           name: String(name),
           symbol: String(symbol),
@@ -133,8 +147,15 @@ export function V4DirectSwapPanel({ initialV4Token }: { initialV4Token?: string 
     let cancelled = false;
     (async () => {
       try {
-        const [eBal, tBal] = await Promise.all([
-          publicClient.getBalance({ address: userAddress }),
+        const [qBal, tBal] = await Promise.all([
+          !activePool || activePool.quoteToken === zeroAddress
+            ? publicClient.getBalance({ address: userAddress })
+            : publicClient.readContract({
+                address: activePool.quoteToken,
+                abi: ANCHOR_TOKEN_ABI,
+                functionName: "balanceOf",
+                args: [userAddress],
+              }),
           activePool
             ? publicClient.readContract({
                 address: activePool.token,
@@ -145,7 +166,7 @@ export function V4DirectSwapPanel({ initialV4Token }: { initialV4Token?: string 
             : Promise.resolve(0n),
         ]);
         if (!cancelled) {
-          setEthBal(eBal);
+          setEthBal(qBal as bigint);
           setTokBal(tBal as bigint);
         }
       } catch {}
@@ -170,7 +191,10 @@ export function V4DirectSwapPanel({ initialV4Token }: { initialV4Token?: string 
         await switchChain(MERIDIAN_V4_ADDRESSES.chainId);
       }
 
-      const amtWei = direction === "buy" ? parseEther(amountIn || "0") : parseUnits(amountIn || "0", 18);
+      const amtWei =
+        direction === "buy"
+          ? parseUnits(amountIn || "0", activePool.quoteDecimals)
+          : parseUnits(amountIn || "0", 18);
       if (amtWei <= 0n) throw new Error("Enter a valid amount greater than 0.");
 
       const c0 = activePool.quoteToken.toLowerCase() < activePool.token.toLowerCase()
@@ -291,7 +315,7 @@ export function V4DirectSwapPanel({ initialV4Token }: { initialV4Token?: string 
             >
               {pools.map((p) => (
                 <option key={p.token} value={p.token}>
-                  {p.symbol} / ETH — {p.name} (Live Fee: {(p.liveFee / 10000).toFixed(2)}% · Swaps: {p.swapCount})
+                  {p.symbol} / {p.quoteSymbol} — {p.name} (Live Fee: {(p.liveFee / 10000).toFixed(2)}% · Swaps: {p.swapCount})
                 </option>
               ))}
             </select>
@@ -300,7 +324,9 @@ export function V4DirectSwapPanel({ initialV4Token }: { initialV4Token?: string 
           {/* Direction Toggle */}
           <div className="flex items-center justify-between gap-2 p-3 bg-[#FAFAFB] border border-[#E2E4EA]">
             <div className="text-xs font-mono text-[#0B0D12]">
-              {direction === "buy" ? `ETH (Native 0x0) → ${activePool?.symbol}` : `${activePool?.symbol} → ETH (Native 0x0)`}
+              {direction === "buy"
+                ? `${activePool?.quoteSymbol ?? "ETH"} → ${activePool?.symbol}`
+                : `${activePool?.symbol} → ${activePool?.quoteSymbol ?? "ETH"}`}
             </div>
             <button
               type="button"
@@ -314,12 +340,12 @@ export function V4DirectSwapPanel({ initialV4Token }: { initialV4Token?: string 
           {/* Amount Input */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between text-xs text-[#525B6C]">
-              <span>Amount ({direction === "buy" ? "ETH" : activePool?.symbol})</span>
+              <span>Amount ({direction === "buy" ? activePool?.quoteSymbol ?? "ETH" : activePool?.symbol})</span>
               <span className="font-mono">
                 Bal:{" "}
                 {direction === "buy"
-                  ? `${Number(formatEther(ethBal)).toFixed(5)} ETH`
-                  : `${Number(formatEther(tokBal)).toFixed(2)} ${activePool?.symbol}`}
+                  ? `${Number(formatUnits(ethBal, activePool?.quoteDecimals ?? 18)).toFixed(5)} ${activePool?.quoteSymbol ?? "ETH"}`
+                  : `${Number(formatUnits(tokBal, 18)).toFixed(2)} ${activePool?.symbol}`}
               </span>
             </div>
             <input
@@ -383,8 +409,8 @@ export function V4DirectSwapPanel({ initialV4Token }: { initialV4Token?: string 
               : swapping
               ? "Executing V4 Swap..."
               : direction === "buy"
-              ? `Buy ${activePool?.symbol} with Native ETH`
-              : `Sell ${activePool?.symbol} for Native ETH`}
+              ? `Buy ${activePool?.symbol} with ${activePool?.quoteSymbol ?? "ETH"}`
+              : `Sell ${activePool?.symbol} for ${activePool?.quoteSymbol ?? "ETH"}`}
           </button>
         </div>
       )}

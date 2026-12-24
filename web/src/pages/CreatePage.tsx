@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { parseEther, parseUnits, formatUnits, decodeEventLog, isAddress, keccak256, toHex, zeroAddress, zeroHash, type Address } from "viem";
+import { parseEther, parseUnits, formatUnits, decodeEventLog, getContractAddress, isAddress, keccak256, toHex, zeroAddress, zeroHash, type Address } from "viem";
 import {
   Loader2,
   Check,
@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { useWallet } from "../context/WalletContext";
 import { useDeployment, useLaunchpadData } from "../hooks/useLaunchpadData";
-import { ANCHOR_TOKEN_ABI, DEEP_FACTORY_ABI, WETH_ABI } from "../config/abis";
+import { ANCHOR_TOKEN_ABI, WETH_ABI } from "../config/abis";
 import { getChainById } from "../config/chains";
 import { getPairTicker, getAnchorDecimals } from "../config/stocks";
 import { StockBadge, TokenAvatar, formatUsd, formatCompact } from "../components/Brand";
@@ -162,8 +162,6 @@ export function CreatePage() {
 
   // Step 4: Anti-snipe
   const [antiSnipe, setAntiSnipe] = useState(true);
-  // AMM Engine: Uniswap V4 (Native ETH 0x0 + MeridianV4Hook) vs Uniswap V3 (all 29+ Ink pairs)
-  const [ammEngine, setAmmEngine] = useState<"v4" | "v3">("v4");
 
   // Step 5: First buy
   const [initialBuy, setInitialBuy] = useState("");
@@ -436,11 +434,7 @@ export function CreatePage() {
         await switchChain(selectedChainId);
       }
 
-      let buyAmtWei = firstBuyNum > 0 ? parseUnits(String(initialBuy), anchorDecimals) : 0n;
-      // Pool creation + first buy happen atomically in the same tx (zero front-run risk),
-      // while V3 tickSpacing=200 shifts the starting tick by ~2-4% vs the UI preview estimate.
-      const minOutWei = 0n;
-
+      const buyAmtWei = firstBuyNum > 0 ? parseUnits(String(initialBuy), anchorDecimals) : 0n;
       const totalSupplyWei = BigInt(Math.floor(supplyNum)) * 10n ** 18n;
       const safeImageURI = imageURI.trim();
       if (safeImageURI.length > 2400) {
@@ -449,241 +443,137 @@ export function CreatePage() {
         return;
       }
 
-      if (ammEngine === "v4") {
-        // Uniswap V4 Native ETH (currency0 = address(0)) single-sided LP launch via MeridianV4Factory
-        const v4BaseFee = feePct * 10_000; // hundredths of a bip (1% = 10_000)
-        const v4SocialHash =
-          feeRoute === "social" && socialHandle.trim()
-            ? keccak256(toHex(`${socialPlatform}:${socialHandle.trim().replace(/^@+/, "").toLowerCase()}`))
-            : zeroHash;
-        const v4CreatorRecipient = feeRoute === "social" ? zeroAddress : address;
-        // Initial price: 1 ETH = 100,000,000 tokens (sqrtP = 10_000 => tick ≈ 184206)
-        // Single-sided currency1 (token) liquidity placed strictly below currentTick: [120000, 184200]
-        const initialSqrtPriceX96 = 10_000n * (1n << 96n);
-        const tickLower = 120000;
-        const tickUpper = 184200;
-        const safeLiquidity = (totalSupplyWei * 95n) / (100n * 9600n);
-        const v4Liquidity = safeLiquidity > 0n ? safeLiquidity : 10n ** 18n;
+      // 100% Uniswap V4 Launch via MeridianV4Factory (Native ETH 0x0, USDC & xStocks)
+      const v4QuoteToken: Address = isEthPair ? zeroAddress : selectedAnchorObj.address;
+      const v4BaseFee = feePct * 10_000; // hundredths of a bip (1% = 10_000)
+      const v4SocialHash =
+        feeRoute === "social" && socialHandle.trim()
+          ? keccak256(toHex(`${socialPlatform}:${socialHandle.trim().replace(/^@+/, "").toLowerCase()}`))
+          : zeroHash;
+      const v4CreatorRecipient = feeRoute === "social" ? zeroAddress : address;
 
-        const v4Args = [
-          {
-            name: name.trim(),
-            symbol: symbol.trim().toUpperCase(),
-            imageURI: safeImageURI,
-            description: description.trim(),
-            totalSupply: totalSupplyWei,
-            quoteToken: zeroAddress,
-            initialSqrtPriceX96,
-            baseFee: v4BaseFee,
-            antiSnipe,
-            creatorRecipient: v4CreatorRecipient,
-            socialHash: v4SocialHash,
-            socials: socialsStr,
-          },
-          tickLower,
-          tickUpper,
-          v4Liquidity,
-        ] as const;
-
-        setStatusMsg(`Launching $${symbol.toUpperCase()} on Uniswap V4 (Native ETH)...`);
-        const v4Hash = await walletClient.writeContract({
+      // Predict exact CREATE token address so single-sided LP ticks match currency0/currency1 ordering
+      let tokenIsCurrency1 = true;
+      if (v4QuoteToken !== zeroAddress) {
+        const factoryNonce = await publicClient.getTransactionCount({
           address: MERIDIAN_V4_ADDRESSES.factory,
-          abi: MERIDIAN_V4_FACTORY_ABI,
-          functionName: "launchTokenV4WithLiquidity",
-          args: v4Args,
-          chain: walletClient.chain,
-          account: walletClient.account!,
         });
-        const v4Receipt = await publicClient.waitForTransactionReceipt({ hash: v4Hash });
-        if (v4Receipt.status === "reverted") {
-          throw new Error(`V4 launch transaction reverted (${v4Hash.slice(0, 10)}…).`);
-        }
-
-        let newV4Token: `0x${string}` | null = null;
-        for (const log of v4Receipt.logs) {
-          try {
-            const parsed = decodeEventLog({
-              abi: MERIDIAN_V4_FACTORY_ABI,
-              data: log.data,
-              topics: log.topics,
-            });
-            if (parsed.eventName === "TokenLaunchedV4") {
-              newV4Token = (parsed.args as any).token;
-              break;
-            }
-          } catch {}
-        }
-
-        if (newV4Token && buyAmtWei > 0n) {
-          setStatusMsg(`Executing Native ETH first buy on V4 pool...`);
-          const swapHash = await walletClient.writeContract({
-            address: MERIDIAN_V4_ADDRESSES.factory,
-            abi: MERIDIAN_V4_FACTORY_ABI,
-            functionName: "swapExactIn",
-            args: [
-              {
-                currency0: zeroAddress,
-                currency1: newV4Token,
-                fee: MERIDIAN_V4_ADDRESSES.dynamicFeeFlag,
-                tickSpacing: MERIDIAN_V4_ADDRESSES.defaultTickSpacing,
-                hooks: MERIDIAN_V4_ADDRESSES.hook,
-              },
-              true,
-              buyAmtWei,
-              0n,
-            ],
-            value: buyAmtWei,
-            chain: walletClient.chain,
-            account: walletClient.account!,
-          });
-          await publicClient.waitForTransactionReceipt({ hash: swapHash });
-        }
-
-        await refresh();
-        navigate(newV4Token ? `/swap?v4Token=${newV4Token}` : "/swap?mode=v4");
-        return;
+        const predictedToken = getContractAddress({
+          from: MERIDIAN_V4_ADDRESSES.factory,
+          nonce: BigInt(factoryNonce),
+        });
+        tokenIsCurrency1 = predictedToken.toLowerCase() > v4QuoteToken.toLowerCase();
       }
 
-      if (buyAmtWei > 0n) {
-        if (selectedAnchorObj.address.toLowerCase() === WETH_ADDR) {
-          const [wethBal, nativeBal] = await Promise.all([
-            publicClient.readContract({
-              address: selectedAnchorObj.address,
-              abi: WETH_ABI,
-              functionName: "balanceOf",
-              args: [address],
-            }),
-            publicClient.getBalance({ address }),
-          ]);
-          const totalEthBal = wethBal + nativeBal;
-          if (buyAmtWei > totalEthBal) {
-            throw new Error(`Insufficient ETH balance (wallet has ${Number(formatUnits(totalEthBal, 18)).toFixed(5)} ETH).`);
-          }
-          if (wethBal < buyAmtWei) {
-            const wrapNeeded = buyAmtWei - wethBal;
-            setStatusMsg(`Wrapping ${Number(formatUnits(wrapNeeded, 18)).toFixed(5)} native ETH → WETH...`);
-            const wrapHash = await walletClient.writeContract({
-              address: selectedAnchorObj.address,
-              abi: WETH_ABI,
-              functionName: "deposit",
-              value: wrapNeeded,
-              chain: walletClient.chain,
-              account: walletClient.account!,
-            });
-            await publicClient.waitForTransactionReceipt({ hash: wrapHash });
-          }
-        } else {
-          const liveBal = await publicClient.readContract({
-            address: selectedAnchorObj.address,
-            abi: ANCHOR_TOKEN_ABI,
-            functionName: "balanceOf",
-            args: [address],
-          });
-          if (buyAmtWei > liveBal) {
-            if (liveBal > 0n && buyAmtWei - liveBal <= liveBal / 500n) {
-              buyAmtWei = liveBal;
-            } else {
-              throw new Error(
-                `Insufficient ${pairTicker} balance (wallet has ${Number(formatUnits(liveBal, anchorDecimals)).toFixed(6).replace(/\.?0+$/, "")} ${pairTicker}).`
-              );
-            }
-          }
-        }
-        const allowance = await publicClient.readContract({
-          address: selectedAnchorObj.address,
-          abi: ANCHOR_TOKEN_ABI,
-          functionName: "allowance",
-          args: [address, deployment.deepFactory],
-        });
-        if (allowance < buyAmtWei) {
-          setStatusMsg(`Approving ${initialBuy} ${pairTicker}...`);
-          const appHash = await walletClient.writeContract({
-            address: selectedAnchorObj.address,
-            abi: ANCHOR_TOKEN_ABI,
-            functionName: "approve",
-            args: [deployment.deepFactory, buyAmtWei],
-            chain: walletClient.chain,
-            account: walletClient.account!,
-          });
-          await publicClient.waitForTransactionReceipt({ hash: appHash });
-        }
-      }
+      const initialSqrtPriceX96 = tokenIsCurrency1
+        ? 10_000n * (1n << 96n)
+        : (1n << 96n) / 10_000n;
+      const tickLower = tokenIsCurrency1 ? 120000 : -184200;
+      const tickUpper = tokenIsCurrency1 ? 184200 : -120000;
+      const safeLiquidity = (totalSupplyWei * 95n) / (100n * 9600n);
+      const v4Liquidity = safeLiquidity > 0n ? safeLiquidity : 10n ** 18n;
 
-      const launchArgs = [
+      const v4Args = [
         {
           name: name.trim(),
           symbol: symbol.trim().toUpperCase(),
           imageURI: safeImageURI,
           description: description.trim(),
-          socials: socialsStr,
-          anchorToken: selectedAnchorObj.address,
           totalSupply: totalSupplyWei,
-          tradeFeeBps: feePct * 100,
-          feeMode,
-          feeRecipients,
-          feeSharesBps,
+          quoteToken: v4QuoteToken,
+          initialSqrtPriceX96,
+          baseFee: v4BaseFee,
           antiSnipe,
-          initialAnchorIn: buyAmtWei,
-          minFirstBuyOut: minOutWei,
+          creatorRecipient: v4CreatorRecipient,
+          socialHash: v4SocialHash,
+          socials: socialsStr,
         },
+        tickLower,
+        tickUpper,
+        v4Liquidity,
       ] as const;
 
-      setStatusMsg(`Estimating gas for $${symbol.toUpperCase()}...`);
-      const estGas = await publicClient.estimateContractGas({
-        address: deployment.deepFactory,
-        abi: DEEP_FACTORY_ABI,
-        functionName: "launchWith",
-        args: launchArgs,
-        account: address,
-      });
-      const gasWithBuffer = (estGas * 120n) / 100n;
-
-      setStatusMsg(`Launching $${symbol.toUpperCase()} on ${activeChain.name}...`);
-      const launchHash = await walletClient.writeContract({
-        address: deployment.deepFactory,
-        abi: DEEP_FACTORY_ABI,
-        functionName: "launchWith",
-        args: launchArgs,
-        gas: gasWithBuffer,
+      setStatusMsg(`Launching $${symbol.toUpperCase()} on Uniswap V4 (${pairTicker})...`);
+      const v4Hash = await walletClient.writeContract({
+        address: MERIDIAN_V4_ADDRESSES.factory,
+        abi: MERIDIAN_V4_FACTORY_ABI,
+        functionName: "launchTokenV4WithLiquidity",
+        args: v4Args,
         chain: walletClient.chain,
         account: walletClient.account!,
       });
-
-      const receipt = await publicClient.waitForTransactionReceipt({ hash: launchHash });
-      if (receipt.status === "reverted") {
-        throw new Error(`Launch transaction reverted on-chain (${launchHash.slice(0, 10)}…). Please try again.`);
+      const v4Receipt = await publicClient.waitForTransactionReceipt({ hash: v4Hash });
+      if (v4Receipt.status === "reverted") {
+        throw new Error(`V4 launch transaction reverted (${v4Hash.slice(0, 10)}…).`);
       }
-      let newTokenAddr: string | null = null;
-      for (const log of receipt.logs) {
+
+      let newV4Token: `0x${string}` | null = null;
+      for (const log of v4Receipt.logs) {
         try {
           const parsed = decodeEventLog({
-            abi: DEEP_FACTORY_ABI,
+            abi: MERIDIAN_V4_FACTORY_ABI,
             data: log.data,
             topics: log.topics,
           });
-          if (parsed.eventName === "TokenLaunched") {
-            newTokenAddr = (parsed.args as any).token;
+          if (parsed.eventName === "TokenLaunchedV4") {
+            newV4Token = (parsed.args as any).token;
             break;
           }
         } catch {}
       }
 
-      if (newTokenAddr) {
-        // Auto-verify child DeepToken source code on Ink Blockscout in the background
-        fetch("/api/verify-token", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ address: newTokenAddr }),
-          keepalive: true,
-        }).catch(() => {});
+      if (newV4Token && buyAmtWei > 0n) {
+        const c0 = v4QuoteToken.toLowerCase() < newV4Token.toLowerCase() ? v4QuoteToken : newV4Token;
+        const c1 = c0.toLowerCase() === v4QuoteToken.toLowerCase() ? newV4Token : v4QuoteToken;
+        const zeroForOne = v4QuoteToken.toLowerCase() === c0.toLowerCase();
+
+        if (v4QuoteToken !== zeroAddress) {
+          const allowance = await publicClient.readContract({
+            address: v4QuoteToken,
+            abi: ANCHOR_TOKEN_ABI,
+            functionName: "allowance",
+            args: [address, MERIDIAN_V4_ADDRESSES.factory],
+          });
+          if (allowance < buyAmtWei) {
+            setStatusMsg(`Approving ${initialBuy} ${pairTicker} for V4 first buy...`);
+            const appHash = await walletClient.writeContract({
+              address: v4QuoteToken,
+              abi: ANCHOR_TOKEN_ABI,
+              functionName: "approve",
+              args: [MERIDIAN_V4_ADDRESSES.factory, buyAmtWei],
+              chain: walletClient.chain,
+              account: walletClient.account!,
+            });
+            await publicClient.waitForTransactionReceipt({ hash: appHash });
+          }
+        }
+
+        setStatusMsg(`Executing ${pairTicker} first buy on V4 pool...`);
+        const swapHash = await walletClient.writeContract({
+          address: MERIDIAN_V4_ADDRESSES.factory,
+          abi: MERIDIAN_V4_FACTORY_ABI,
+          functionName: "swapExactIn",
+          args: [
+            {
+              currency0: c0,
+              currency1: c1,
+              fee: MERIDIAN_V4_ADDRESSES.dynamicFeeFlag,
+              tickSpacing: MERIDIAN_V4_ADDRESSES.defaultTickSpacing,
+              hooks: MERIDIAN_V4_ADDRESSES.hook,
+            },
+            zeroForOne,
+            buyAmtWei,
+            0n,
+          ],
+          value: v4QuoteToken === zeroAddress ? buyAmtWei : 0n,
+          chain: walletClient.chain,
+          account: walletClient.account!,
+        });
+        await publicClient.waitForTransactionReceipt({ hash: swapHash });
       }
 
       await refresh();
-      if (newTokenAddr) {
-        navigate(`/tokens/${newTokenAddr}`);
-      } else {
-        navigate("/tokens");
-      }
+      navigate(newV4Token ? `/swap?v4Token=${newV4Token}` : "/swap");
     } catch (e: any) {
       setStatusMsg(null);
       setError(e?.shortMessage || e?.message || "Launch transaction failed");
@@ -884,55 +774,19 @@ export function CreatePage() {
               </div>
             </div>
 
-            {/* AMM Engine Selector: Uniswap V4 (Native ETH 0x0) vs Uniswap V3 (All Ink Pairs) */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => {
-                  setAmmEngine("v4");
-                  const ethAnchor = anchors.find((a) => a.address.toLowerCase() === WETH_ADDR);
-                  if (ethAnchor) setAnchorSymbol(ethAnchor.symbol);
-                }}
-                className={`p-3.5 border text-left transition ${
-                  ammEngine === "v4"
-                    ? "border-[#059669] bg-[#ECFDF5] shadow-[inset_0_0_0_1px_rgba(5,150,105,0.25)]"
-                    : "border-[#E5E7EB] bg-[#FAFAFB] hover:border-[#0B0D12]/30"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-mono font-bold uppercase tracking-[0.08em] text-[#0B0D12]">
-                    Uniswap V4 · Native ETH
-                  </span>
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 bg-[#0B0D12] text-[#10B981]">
-                    LIVE · 0x0
-                  </span>
+            {/* Uniswap V4 Only Banner */}
+            <div className="p-3.5 border border-[#059669]/35 bg-[#ECFDF5] flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="text-xs font-mono font-bold uppercase tracking-[0.08em] text-[#0B0D12]">
+                  Uniswap V4 · Native ETH (0x0), USDC &amp; xStocks
                 </div>
-                <p className="text-[11px] text-[#525B6C] mt-1 leading-relaxed">
-                  Direct PoolManager.unlock() single-sided LP, Native ETH (no WETH wrap) &amp; dynamic anti-snipe hook.
+                <p className="text-[11px] text-[#4C6B5E] mt-0.5">
+                  Direct PoolManager.unlock() single-sided LP &amp; MeridianV4Hook dynamic anti-snipe fees.
                 </p>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setAmmEngine("v3")}
-                className={`p-3.5 border text-left transition ${
-                  ammEngine === "v3"
-                    ? "border-[#059669] bg-[#ECFDF5] shadow-[inset_0_0_0_1px_rgba(5,150,105,0.25)]"
-                    : "border-[#E5E7EB] bg-[#FAFAFB] hover:border-[#0B0D12]/30"
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-mono font-bold uppercase tracking-[0.08em] text-[#0B0D12]">
-                    Uniswap V3 · Multi-Anchor
-                  </span>
-                  <span className="text-[10px] font-mono px-1.5 py-0.5 bg-[#F3F4F6] text-[#374151]">
-                    ETH · USDC · xStocks
-                  </span>
-                </div>
-                <p className="text-[11px] text-[#525B6C] mt-1 leading-relaxed">
-                  Launch against ETH, USDC, or any of 30 Ink xStocks with instant DexScreener indexing.
-                </p>
-              </button>
+              </div>
+              <span className="text-[10px] font-mono px-2 py-0.5 bg-[#0B0D12] text-[#10B981]">
+                V4 LIVE
+              </span>
             </div>
 
             {/* V2 Engraved Category Cards (Tokens / Stocks / All) */}
