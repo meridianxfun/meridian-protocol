@@ -729,6 +729,68 @@ html.dark select option {
   color: #f5f7fa;
 }
 
+/* Complete Dark Mode Polish (Hero, Buttons, Borders, Secondary Text, Armillary Plate) */
+html.dark .bg-white\/75,
+html.dark .bg-white\/60 {
+  background-color: rgba(17, 20, 28, 0.88) !important;
+}
+
+html.dark .bg-\[\#F9FAFB\],
+html.dark .bg-\[\#FAFAFA\] {
+  background-color: #131722 !important;
+}
+
+html.dark .border-\[\#E5E7EB\],
+html.dark .border-\[\#DCE7E0\],
+html.dark .border-\[\#B8CEC1\] {
+  border-color: #242a3a !important;
+}
+
+html.dark .text-\[\#4A5266\],
+html.dark .text-\[\#525B6C\],
+html.dark .text-\[\#6B8578\] {
+  color: #a6b0c3 !important;
+}
+
+html.dark .banknote-btn-primary {
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+  color: #04150e !important;
+  border-color: #34d399 !important;
+  box-shadow: 0 8px 24px -8px rgba(16, 185, 129, 0.55) !important;
+}
+
+html.dark .banknote-btn-primary:hover {
+  background: linear-gradient(135deg, #34d399 0%, #10b981 100%) !important;
+  color: #03110b !important;
+}
+
+html.dark .meridian-armillary-plate {
+  background: linear-gradient(145deg, #0f141e 0%, #0b0f17 60%, #0c1c17 100%) !important;
+  border-color: #242c3d !important;
+}
+
+html.dark .meridian-armillary-plate svg [stroke="#0B0D12"] {
+  stroke: #cbd5e1 !important;
+}
+
+html.dark .meridian-armillary-plate svg [fill="#0B0D12"] {
+  fill: #e2e8f0 !important;
+}
+
+html.dark .meridian-armillary-plate svg circle[r="15"][fill="#0B0D12"] {
+  fill: #111827 !important;
+  stroke: #34d399 !important;
+  stroke-width: 1.2 !important;
+}
+
+html.dark .from-\[\#FFFFFF\],
+html.dark .via-\[\#FFFFFF\],
+html.dark .to-\[\#F3FAF6\] {
+  --tw-gradient-from: #0f141e !important;
+  --tw-gradient-via: #0b0f17 !important;
+  --tw-gradient-to: #0c1c17 !important;
+}
+
 /* Live On-Chain Activity Tape Marquee */
 @keyframes meridianTape {
   0% {

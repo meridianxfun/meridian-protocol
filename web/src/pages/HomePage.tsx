@@ -202,7 +202,7 @@ export function HomePage() {
           {/* Crisp White Animated Armillary Sphere Engraving Plate */}
           <div className="lg:col-span-5">
             <div className="meridian-float-soft relative h-72 sm:h-80 lg:h-[360px] p-1.5 border border-[#E5E7EB] bg-white shadow-[0_14px_34px_-22px_rgba(11,13,18,0.18)]">
-              <div className="relative w-full h-full overflow-hidden border border-[#E5E7EB] bg-gradient-to-br from-[#FFFFFF] via-[#FFFFFF] to-[#F3FAF6]">
+              <div className="meridian-armillary-plate relative w-full h-full overflow-hidden border border-[#E5E7EB] bg-gradient-to-br from-[#FFFFFF] via-[#FFFFFF] to-[#F3FAF6]">
                 {/* Horizontal Fine Engraving Sky Lines */}
                 <div
                   aria-hidden
