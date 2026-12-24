@@ -646,6 +646,7 @@ const DOC_PAGES: DocPageDef[] = [
           {[
             ["MeridianV4Factory", "0x7Ad3869AfcDE3b400aB36Ff198f7479063e62830", "Direct PoolManager.unlock() single-sided LP & Native ETH launcher"],
             ["MeridianV4Hook (0x00C0)", "0xf993aF2dB3F7e8214615248BDF731c765e1440c0", "CREATE2-mined dynamic anti-snipe fee & 72h Social Claims hook"],
+            ["MeridianBuybackEngine", "0x0Aaf8e4D6748D168995EbC7664470251A6F22769", "Autonomous permissionless $MRDN buyback, staker yield & 0x…dEaD burn engine"],
             ["MeridianXStockBasket", "0xEd98d8adD328Cd311E605C64fFc0f85546A90771", "Atomic 1-tx One-Click xStock Basket router (AI, Index, Frontier Tech)"],
             ["MeridianStealthRegistry", "0xe90EDEB3f0d1c82C9dD31C38Ea6F00516Dd3076E", "EIP-5564 / EIP-6538 stealth meta-address registry & announcer"],
             ["MeridianCreate2Deployer", "0x30f09AfBAB2f7f447f29Bf40d05D3bEB8618954e", "Deterministic CREATE2 deployer for V4 hook permission bitmasks"],

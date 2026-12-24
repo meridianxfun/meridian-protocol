@@ -16,6 +16,7 @@ import { useLanguage } from "../context/LanguageContext";
 import { useLaunchpadData } from "../hooks/useLaunchpadData";
 import { ANCHOR_TOKEN_ABI, MERIDIAN_STAKING_ABI } from "../config/abis";
 import { formatCompact, shortAddr } from "../components/Brand";
+import { AutonomousBuybackPanel } from "../components/AutonomousBuybackPanel";
 
 const MRDN_ADDR = "0xe7d95AF2A587407fCEfc732c8755c3A693bf37E6" as Address;
 const STAKING_ADDR = "0xc2842f9e1a65c846cdb362d55fdb2e65a100577a" as Address;
@@ -327,6 +328,9 @@ export function FlywheelPage() {
       </section>
 
       {/* Stacked Editorial Ledger Card: Fees into $MRDN */}
+      {/* Autonomous Buyback & Burn Engine (Live on Ink Mainnet) */}
+      <AutonomousBuybackPanel />
+
       <section className="space-y-4">
         <div className="flex items-end justify-between gap-2">
           <h2 className="font-serif text-3xl text-[#0B0D12]">

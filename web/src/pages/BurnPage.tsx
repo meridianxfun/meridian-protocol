@@ -14,6 +14,7 @@ import { useLaunchpadData, useDeployment } from "../hooks/useLaunchpadData";
 import { useWallet } from "../context/WalletContext";
 import { DEEP_FACTORY_ABI } from "../config/abis";
 import { formatUsd, shortAddr } from "../components/Brand";
+import { AutonomousBuybackPanel } from "../components/AutonomousBuybackPanel";
 
 const MRDN_ADDRESS = "0xe7d95AF2A587407fCEfc732c8755c3A693bf37E6";
 const DEAD_ADDRESS = "0x000000000000000000000000000000000000dEaD";
@@ -158,6 +159,9 @@ export function BurnPage() {
           </a>
         </div>
       </div>
+
+      {/* Autonomous Buyback & Burn Engine (Live on Ink Mainnet) */}
+      <AutonomousBuybackPanel />
 
       {/* $MRDN Live Supply Countdown Hero Card */}
       <section className="rounded-3xl bg-[#0B0D12] text-white p-6 sm:p-8 space-y-6 relative overflow-hidden">
