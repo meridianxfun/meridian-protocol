@@ -468,7 +468,7 @@ export function CreatePage() {
 
       // Compute exact opening sqrtPriceX96, ticks & single-sided liquidity from chosen Opening MCAP
       const quoteDecimals = anchorSymbol === "USDC" ? 6 : 18;
-      const anchorUsd = selectedAnchorObj?.priceUsd || getStockMeta(anchorSymbol).priceUsd || 2500;
+      const anchorUsd = selectedAnchorObj?.priceUsd || (anchorSymbol === "USDC" ? 1 : 2500);
       const targetMcap = Math.max(1000, openingMcapUsd);
       const rawTokenPerQuote =
         ((supplyNum * anchorUsd) / targetMcap) * 10 ** (18 - quoteDecimals);
