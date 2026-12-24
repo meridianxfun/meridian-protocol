@@ -25,6 +25,7 @@ import { ANCHOR_TOKEN_ABI } from "../config/abis";
 import { getAnchorDecimals, getStockMeta } from "../config/stocks";
 import { StockBadge, TokenAvatar, shortAddr } from "../components/Brand";
 import { getChainById } from "../config/chains";
+import { AllInkPoolsExplorer } from "../components/AllInkPoolsExplorer";
 
 const UNISWAP_V3_FACTORY = "0x640887A9ba3A9C53Ed27D0F7e8246A4F933f3424" as Address;
 const POSITION_MANAGER = "0xC0836E5B058BBE22ae2266e1AC488A1A0fD8DCE8" as Address;
@@ -308,7 +309,7 @@ export function PoolsPage() {
   const { t } = useLanguage();
   const activeChain = getChainById(selectedChainId);
 
-  const [tab, setTab] = useState<"add" | "top" | "positions">("add");
+  const [tab, setTab] = useState<"all" | "add" | "top" | "positions">("all");
   const [customTokens, setCustomTokens] = useState<PoolToken[]>([]);
   const [dexStats, setDexStats] = useState<Record<string, DexPoolStat>>({});
 
@@ -533,6 +534,45 @@ export function PoolsPage() {
     setFeeTier(10000);
     setRangeMode("custom");
     setRangePct(presetPct);
+    setAmountA("");
+    setAmountB("");
+    setTab("add");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+
+  const handleSelectEcosystemPool = (
+    baseAddr: Address,
+    quoteAddr: Address,
+    baseSym: string,
+    quoteSym: string
+  ) => {
+    setCustomTokens((prev) => {
+      const next = [...prev];
+      const ensure = (address: Address, sym: string) => {
+        if (allTokens.some((t) => t.address.toLowerCase() === address.toLowerCase())) return;
+        if (next.some((t) => t.address.toLowerCase() === address.toLowerCase())) return;
+        const isEth = address.toLowerCase() === WETH_ADDR.toLowerCase();
+        const decimals = ["USDC", "USDC.E", "USDT", "USD₮0", "USDT0"].includes(sym.toUpperCase())
+          ? 6
+          : ["KBTC", "WBTC"].includes(sym.toUpperCase())
+          ? 8
+          : 18;
+        next.push({
+          address,
+          symbol: sym,
+          displaySymbol: isEth ? "ETH" : sym,
+          name: sym,
+          decimals,
+          category: "custom",
+          isNativeEth: isEth,
+        });
+      };
+      ensure(baseAddr, baseSym);
+      ensure(quoteAddr, quoteSym);
+      return next;
+    });
+    setAddrA(quoteAddr);
+    setAddrB(baseAddr);
     setAmountA("");
     setAmountB("");
     setTab("add");
@@ -1025,8 +1065,8 @@ export function PoolsPage() {
           </h1>
           <p className="text-sm text-[#3D5A4E] max-w-xl">
             {t(
-              "Provide concentrated Uniswap V4 liquidity (±5% Turbo to Full Range) across $MRDN, xStocks, and every MERIDIAN launch on Ink Mainnet.",
-              "在 Ink 主网通过 Uniswap V4 集中流动性区间（±5% 极速至全区间）为 $MRDN、xStocks 与所有 MERIDIAN 发射池提供深度。"
+              "Explore every live liquidity pool across the entire Ink Mainnet ecosystem (Uniswap V4, Velodrome, Calamari, xStocks & MERIDIAN) — swap or provide concentrated liquidity in one click.",
+              "浏览 Ink 主网全生态实时流动性资金池（Uniswap V4、Velodrome、Calamari、xStocks 与 MERIDIAN），一键兑换或提供集中流动性。"
             )}
           </p>
         </div>
@@ -1074,6 +1114,16 @@ export function PoolsPage() {
       <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-white/90 border border-[#CDDBD3] shadow-2xs">
         <button
           type="button"
+          onClick={() => setTab("all")}
+          className={`px-3.5 sm:px-4 py-1.5 rounded-md text-xs font-semibold transition inline-flex items-center gap-1.5 ${
+            tab === "all" ? "bg-[#0B3B2C] text-[#F2F6F3]" : "text-[#3D5A4E] hover:text-[#0B3B2C]"
+          }`}
+        >
+          <Droplets className="w-3.5 h-3.5 text-emerald-500" />
+          {t("All Ink Pools", "全部 Ink 资金池")}
+        </button>
+        <button
+          type="button"
           onClick={() => setTab("add")}
           className={`px-3.5 sm:px-4 py-1.5 rounded-md text-xs font-semibold transition inline-flex items-center gap-1.5 ${
             tab === "add" ? "bg-[#0B3B2C] text-[#F2F6F3]" : "text-[#3D5A4E] hover:text-[#0B3B2C]"
@@ -1090,7 +1140,7 @@ export function PoolsPage() {
           }`}
         >
           <Flame className="w-3.5 h-3.5 text-emerald-500" />
-          {t("Top Yield Pools", "高收益池排行")}
+          {t("MERIDIAN Yield", "MERIDIAN 高收益池")}
           {topYieldPools.length > 0 && (
             <span className={`px-1.5 py-0.2 rounded-sm text-[10px] font-mono ${tab === "top" ? "bg-white/20 text-white" : "bg-emerald-500/15 text-[#0B3B2C]"}`}>
               {topYieldPools.length}
@@ -1114,7 +1164,9 @@ export function PoolsPage() {
         </button>
       </div>
 
-      {tab === "top" ? (
+      {tab === "all" ? (
+        <AllInkPoolsExplorer onSelectForAddLp={handleSelectEcosystemPool} />
+      ) : tab === "top" ? (
         /* Top Yielding Pools Tab (Deepen / Banknote V2 Discovery Table) */
         <section className="banknote-card rounded-xl p-5 sm:p-6 space-y-5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
