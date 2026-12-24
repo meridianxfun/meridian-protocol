@@ -203,6 +203,7 @@ export function PerpsPage() {
   const [openOrders, setOpenOrders] = useState<OpenOrder[]>([]);
   const [userFills, setUserFills] = useState<UserFill[]>([]);
   const [portfolioTab, setPortfolioTab] = useState<"positions" | "orders" | "fills">("positions");
+  const [mobilePane, setMobilePane] = useState<"chart" | "book" | "trade">("chart");
   const [approvedBuilderFee, setApprovedBuilderFee] = useState<number>(0);
   const [builderReady, setBuilderReady] = useState<boolean>(false);
 
@@ -771,21 +772,21 @@ export function PerpsPage() {
   }, [maxLev]);
 
   return (
-    <div className="max-w-[1380px] mx-auto px-3 sm:px-5 py-4 sm:py-6 space-y-4">
-      {/* Top Quick-Pick Ticker Strip (No clunky scrollbar) */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0B0D12] text-white text-[11px] font-semibold shadow-xs">
+    <div className="max-w-[1400px] mx-auto px-3 sm:px-5 pt-4 pb-24 sm:py-6 space-y-3.5">
+      {/* Top Quick-Pick Ticker Strip (Single clean row, horizontally scrollable on mobile) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="flex items-center justify-between sm:justify-start gap-2.5 shrink-0">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0B0D12] text-white text-[11px] font-mono font-semibold shadow-xs">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
             MERIDIAN PERPS
           </span>
-          <span className="hidden sm:inline-flex items-center gap-1 text-[11px] font-mono text-[#6B7280]">
+          <span className="inline-flex items-center gap-1 text-[11px] font-mono text-[#6B7280]">
             <Activity className="w-3 h-3 text-emerald-600" />
-            {markets.length || 235} {t("markets", "市场")} · Hyperliquid L1 · {builderReady ? "0.05% Builder" : "0% Fee"}
+            {markets.length || 235} {t("markets", "市场")} · {builderReady ? "0.05%" : "0% Fee"}
           </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0">
           {FEATURED_COINS.map((coin) => {
             const m = markets.find((x) => x.name === coin);
             const active = selectedCoin === coin;
@@ -797,7 +798,7 @@ export function PerpsPage() {
                   setSelectedCoin(coin);
                   setLimitPrice("");
                 }}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold border transition ${
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-semibold border transition whitespace-nowrap shrink-0 ${
                   active
                     ? "bg-[#0B0D12] text-white border-[#0B0D12] shadow-xs"
                     : "bg-white text-[#525866] border-[#E2E4EA] hover:border-[#0B0D12]/30 hover:text-[#0B0D12]"
@@ -828,10 +829,10 @@ export function PerpsPage() {
       </div>
 
       {/* Unified Obsidian Pro Trading Cockpit */}
-      <div className="rounded-3xl bg-[#0B0E14] text-white border border-[#1E2430] shadow-2xl overflow-hidden">
+      <div className="rounded-2xl sm:rounded-3xl bg-[#0B0E14] text-white border border-[#1E2430] shadow-2xl overflow-hidden">
         {/* Cockpit Header Bar */}
-        <div className="px-4 sm:px-5 py-3.5 border-b border-white/10 bg-gradient-to-r from-[#0E131C] via-[#0B0E14] to-[#0E1418] flex flex-wrap items-center justify-between gap-4 relative">
-          <div className="flex items-center gap-3.5">
+        <div className="px-3.5 sm:px-5 py-3.5 border-b border-white/10 bg-gradient-to-r from-[#0E131C] via-[#0B0E14] to-[#0E1418] flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 relative">
+          <div className="flex items-center justify-between sm:justify-start gap-3.5">
             <div className="relative">
               <button
                 type="button"
@@ -934,50 +935,74 @@ export function PerpsPage() {
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 sm:gap-7 text-xs">
-            <div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-5 text-xs">
+            <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] px-3 py-2 sm:bg-transparent sm:border-0 sm:p-0">
               <div className="text-[10px] uppercase tracking-wider text-slate-400">
                 {t("24h Volume", "24h 成交量")}
               </div>
-              <div className="font-mono font-semibold text-white mt-0.5">
+              <div className="font-mono font-semibold text-white mt-0.5 tabular-nums">
                 {selectedMarket ? fmtCompactUsd(selectedMarket.dayNtlVlm) : "—"}
               </div>
             </div>
-            <div>
+            <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] px-3 py-2 sm:bg-transparent sm:border-0 sm:p-0">
               <div className="text-[10px] uppercase tracking-wider text-slate-400">
                 {t("Open Interest", "未平仓合约")}
               </div>
-              <div className="font-mono font-semibold text-white mt-0.5">
+              <div className="font-mono font-semibold text-white mt-0.5 tabular-nums">
                 {selectedMarket ? fmtCompactUsd(selectedMarket.openInterest) : "—"}
               </div>
             </div>
-            <div>
+            <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] px-3 py-2 sm:bg-transparent sm:border-0 sm:p-0">
               <div className="text-[10px] uppercase tracking-wider text-slate-400">
                 {t("1h Funding", "1h 资金费率")}
               </div>
               <div
-                className={`font-mono font-semibold mt-0.5 ${
+                className={`font-mono font-semibold mt-0.5 tabular-nums ${
                   (selectedMarket?.funding ?? 0) >= 0 ? "text-emerald-400" : "text-rose-400"
                 }`}
               >
                 {selectedMarket ? `${(selectedMarket.funding * 100).toFixed(4)}%` : "—"}
               </div>
             </div>
-            <div>
+            <div className="rounded-xl bg-white/[0.03] border border-white/[0.06] px-3 py-2 sm:bg-transparent sm:border-0 sm:p-0">
               <div className="text-[10px] uppercase tracking-wider text-slate-400">
                 {t("Account Equity", "账户净值")}
               </div>
-              <div className="font-mono font-semibold text-emerald-300 mt-0.5">
+              <div className="font-mono font-semibold text-emerald-300 mt-0.5 tabular-nums">
                 {isConnected ? `$${accountEquity.toFixed(2)}` : t("Not connected", "未连接")}
               </div>
             </div>
           </div>
         </div>
 
+        {/* Mobile-Only Section Switcher (Chart / Order Book / Trade) */}
+        <div className="lg:hidden grid grid-cols-3 gap-1 p-2 bg-[#0D1118] border-b border-white/10">
+          {(
+            [
+              ["chart", t("Chart", "图表")],
+              ["book", t("Order Book", "盘口")],
+              ["trade", t("Trade", "下单")],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setMobilePane(id)}
+              className={`py-2 rounded-xl text-xs font-mono font-semibold transition ${
+                mobilePane === id
+                  ? "bg-emerald-500 text-[#0B0E14] shadow-xs"
+                  : "text-slate-400 hover:text-white bg-white/[0.03]"
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
         {/* Seamless 3-Column Bento Grid */}
         <div className="grid grid-cols-1 lg:grid-cols-12 divide-y lg:divide-y-0 lg:divide-x divide-white/10">
           {/* Column 1: Pro Chart (6 cols) */}
-          <div className="lg:col-span-6 p-3.5 sm:p-4 flex flex-col gap-3 bg-[#0B0E14]">
+          <div className={`${mobilePane === "chart" ? "flex" : "hidden lg:flex"} lg:col-span-6 p-3.5 sm:p-4 flex-col gap-3 bg-[#0B0E14]`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-1 bg-white/[0.04] p-0.5 rounded-xl border border-white/[0.06]">
                 {INTERVALS.map((iv) => (
@@ -1020,11 +1045,11 @@ export function PerpsPage() {
               </div>
             </div>
 
-            <div ref={chartContainerRef} className="w-full h-[440px] rounded-xl overflow-hidden" />
+            <div ref={chartContainerRef} className="w-full h-[340px] lg:h-[460px] rounded-xl overflow-hidden" />
           </div>
 
           {/* Column 2: Pro Order Book & Trades (3 cols) */}
-          <div className="lg:col-span-3 p-3.5 sm:p-4 flex flex-col justify-between bg-[#0D1118]">
+          <div className={`${mobilePane === "book" ? "flex" : "hidden lg:flex"} lg:col-span-3 p-3.5 sm:p-4 flex-col justify-between bg-[#0D1118]`}>
             <div>
               <div className="flex items-center justify-between gap-2 pb-2.5 mb-2 border-b border-white/10">
                 <div className="flex items-center gap-1">
@@ -1164,7 +1189,7 @@ export function PerpsPage() {
           </div>
 
           {/* Column 3: Pro Non-Custodial Order Ticket (3 cols) */}
-          <div className="lg:col-span-3 p-4 flex flex-col justify-between gap-4 bg-[#0F131C]">
+          <div className={`${mobilePane === "trade" ? "flex" : "hidden lg:flex"} lg:col-span-3 p-4 flex-col justify-between gap-4 bg-[#0F131C]`}>
             <div className="space-y-3.5">
               {/* Long / Short Toggle */}
               <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-white/[0.04] border border-white/10">
@@ -1430,8 +1455,8 @@ export function PerpsPage() {
 
         {/* Integrated Bottom Portfolio Dock */}
         <div className="border-t border-white/10 bg-[#0B0E14] px-4 sm:px-5 py-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0">
               {(
                 [
                   ["positions", `${t("Positions", "当前持仓")} (${positions.length})`],
@@ -1443,7 +1468,7 @@ export function PerpsPage() {
                   key={key}
                   type="button"
                   onClick={() => setPortfolioTab(key)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition ${
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap shrink-0 ${
                     portfolioTab === key
                       ? "bg-white/12 text-white"
                       : "text-slate-400 hover:text-white hover:bg-white/[0.04]"
