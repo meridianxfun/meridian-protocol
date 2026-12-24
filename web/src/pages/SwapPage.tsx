@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import {
   ArrowDownUp,
   ChevronDown,
@@ -18,6 +19,7 @@ import { useLaunchpadData, useDeployment } from "../hooks/useLaunchpadData";
 import { useWallet } from "../context/WalletContext";
 import { useLanguage } from "../context/LanguageContext";
 import { BridgePanel } from "../components/BridgePanel";
+import { V4DirectSwapPanel } from "../components/V4DirectSwapPanel";
 import {
   ANCHOR_TOKEN_ABI,
   WETH_ABI,
@@ -87,10 +89,19 @@ export function SwapPage({ initialMode = "swap" }: { initialMode?: "swap" | "bri
     setShowConnectModal,
   } = useWallet();
 
-  const [activeMode, setActiveMode] = useState<"swap" | "bridge">(initialMode);
+  const [searchParams] = useSearchParams();
+  const v4TokenParam = searchParams.get("v4Token");
+  const modeParam = searchParams.get("mode");
+  const [activeMode, setActiveMode] = useState<"swap" | "v4" | "bridge">(
+    v4TokenParam || modeParam === "v4" ? "v4" : initialMode
+  );
   useEffect(() => {
-    setActiveMode(initialMode);
-  }, [initialMode]);
+    if (v4TokenParam || modeParam === "v4") {
+      setActiveMode("v4");
+    } else {
+      setActiveMode(initialMode);
+    }
+  }, [initialMode, v4TokenParam, modeParam]);
 
   const [discoveredTokens, setDiscoveredTokens] = useState<SwapToken[]>([]);
   const [heldBalances, setHeldBalances] = useState<Record<string, bigint>>({});
@@ -838,6 +849,18 @@ export function SwapPage({ initialMode = "swap" }: { initialMode?: "swap" | "bri
             </button>
             <button
               type="button"
+              onClick={() => setActiveMode("v4")}
+              className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold transition ${
+                activeMode === "v4"
+                  ? "bg-[#059669] text-white"
+                  : "text-[#059669] hover:text-[#047857]"
+              }`}
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              {t("V4 Native ETH", "V4 原生 ETH")}
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveMode("bridge")}
               className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full text-xs font-semibold transition ${
                 activeMode === "bridge"
@@ -897,6 +920,8 @@ export function SwapPage({ initialMode = "swap" }: { initialMode?: "swap" | "bri
 
       {activeMode === "bridge" ? (
         <BridgePanel />
+      ) : activeMode === "v4" ? (
+        <V4DirectSwapPanel initialV4Token={v4TokenParam} />
       ) : (
       <>
       {/* Main Uniswap-Style Swap Card */}

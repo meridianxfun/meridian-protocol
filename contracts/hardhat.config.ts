@@ -35,6 +35,24 @@ const config: HardhatUserConfig = {
       accounts: [DEPLOYER_KEY],
     },
   },
+  etherscan: {
+    apiKey: {
+      inkMainnet: "empty",
+    },
+    customChains: [
+      {
+        network: "inkMainnet",
+        chainId: 57073,
+        urls: {
+          apiURL: "https://explorer.inkonchain.com/api",
+          browserURL: "https://explorer.inkonchain.com",
+        },
+      },
+    ],
+  },
+  sourcify: {
+    enabled: true,
+  },
 };
 
 export default config;
