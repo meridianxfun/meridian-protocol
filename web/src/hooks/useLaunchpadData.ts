@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { formatEther, formatUnits, zeroAddress, type Address } from "viem";
+import { encodeAbiParameters, formatEther, formatUnits, keccak256, zeroAddress, type Address } from "viem";
 import deploymentsRaw from "../config/deployments.json";
 import {
   DEEP_FACTORY_ABI,
@@ -20,6 +20,16 @@ const V4_TOKEN_META_ABI = [
   { type: "function", name: "imageURI", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "string" }] },
   { type: "function", name: "description", stateMutability: "view", inputs: [], outputs: [{ name: "", type: "string" }] },
   { type: "function", name: "balanceOf", stateMutability: "view", inputs: [{ name: "account", type: "address" }], outputs: [{ name: "", type: "uint256" }] },
+] as const;
+
+const V4_EXTSLOAD_ABI = [
+  {
+    type: "function",
+    name: "extsload",
+    stateMutability: "view",
+    inputs: [{ name: "slot", type: "bytes32" }],
+    outputs: [{ name: "value", type: "bytes32" }],
+  },
 ] as const;
 
 const DEAD_ADDRESS = "0x000000000000000000000000000000000000dEaD" as const;
@@ -509,7 +519,13 @@ export function useLaunchpadData() {
                   const socials = String(rec[7] || "");
                   const launchedAt = Number(rec[11] || 0);
 
-                  const [name, symbol, totalSupplyWei, imageURI, description, burnedWei, swapCount] =
+                  const poolSlot = keccak256(
+                    encodeAbiParameters(
+                      [{ type: "bytes32" }, { type: "uint256" }],
+                      [poolId, 6n]
+                    )
+                  );
+                  const [name, symbol, totalSupplyWei, imageURI, description, burnedWei, swapCount, slot0Word] =
                     await Promise.all([
                       publicClient.readContract({ address: tokenAddr, abi: V4_TOKEN_META_ABI, functionName: "name" }).catch(() => "V4 Token"),
                       publicClient.readContract({ address: tokenAddr, abi: V4_TOKEN_META_ABI, functionName: "symbol" }).catch(() => "V4"),
@@ -518,6 +534,7 @@ export function useLaunchpadData() {
                       publicClient.readContract({ address: tokenAddr, abi: V4_TOKEN_META_ABI, functionName: "description" }).catch(() => ""),
                       publicClient.readContract({ address: tokenAddr, abi: V4_TOKEN_META_ABI, functionName: "balanceOf", args: [DEAD_ADDRESS] }).catch(() => 0n),
                       publicClient.readContract({ address: MERIDIAN_V4_ADDRESSES.hook, abi: MERIDIAN_V4_HOOK_ABI, functionName: "poolSwapCount", args: [poolId] }).catch(() => 0n),
+                      publicClient.readContract({ address: MERIDIAN_V4_ADDRESSES.poolManager, abi: V4_EXTSLOAD_ABI, functionName: "extsload", args: [poolSlot] }).catch(() => "0x0" as `0x${string}`),
                     ]);
 
                   const isEthQuote = quoteToken === zeroAddress;
@@ -526,14 +543,28 @@ export function useLaunchpadData() {
                     ? ethAnchor
                     : anchorByAddr.get(quoteToken.toLowerCase());
                   const anchorSymbol = isEthQuote ? "ETH" : quoteAnchor?.symbol ?? "ETH";
+                  const quoteDecimals = isEthQuote
+                    ? 18
+                    : quoteAnchor?.decimals ?? getAnchorDecimals(anchorSymbol);
                   const anchorPriceUsd = quoteAnchor?.priceUsd ?? ethAnchor?.priceUsd ?? 2500;
                   const totalSupply = Number(formatEther(totalSupplyWei)) || 1_000_000_000;
-                  const defaultSpotAnchor = 1e-8;
+
+                  // Decode live sqrtPriceX96 from PoolManager slot0 (low 160 bits)
+                  const v4SqrtPriceX96 = BigInt(slot0Word) & ((1n << 160n) - 1n);
+                  const liveSpotAnchor =
+                    v4SqrtPriceX96 > 0n
+                      ? sqrtPriceX96ToAnchorPrice(
+                          v4SqrtPriceX96,
+                          tokenAddr,
+                          isEthQuote ? zeroAddress : quoteToken,
+                          quoteDecimals
+                        )
+                      : 0;
                   const dexStats = dexStatsByPool.get(poolId.toLowerCase());
                   const priceUsd =
                     dexStats && dexStats.priceUsd > 0
                       ? dexStats.priceUsd
-                      : defaultSpotAnchor * anchorPriceUsd;
+                      : liveSpotAnchor * anchorPriceUsd;
                   const fdvUsd =
                     dexStats && dexStats.fdvUsd > 0 ? dexStats.fdvUsd : priceUsd * totalSupply;
 
@@ -553,7 +584,7 @@ export function useLaunchpadData() {
                     tradeFeeBps: Math.max(1, Math.round(baseFee / 100)),
                     feeMode: 1,
                     antiSnipe,
-                    spotPriceAnchor: anchorPriceUsd > 0 ? priceUsd / anchorPriceUsd : defaultSpotAnchor,
+                    spotPriceAnchor: anchorPriceUsd > 0 ? priceUsd / anchorPriceUsd : liveSpotAnchor,
                     anchorPriceUsd,
                     priceUsd,
                     fdvUsd,

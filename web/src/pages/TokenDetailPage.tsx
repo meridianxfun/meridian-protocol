@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { parseEther, formatEther, parseUnits, formatUnits, parseAbiItem, decodeEventLog } from "viem";
+import { parseEther, formatEther, parseUnits, formatUnits, parseAbiItem, decodeEventLog, zeroAddress, type Address } from "viem";
 import {
   ArrowLeft,
   Copy,
@@ -12,7 +12,7 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useLaunchpadData, useDeployment, sqrtPriceX96ToAnchorPrice } from "../hooks/useLaunchpadData";
-import { V4DirectSwapPanel } from "../components/V4DirectSwapPanel";
+import { MERIDIAN_V4_ADDRESSES, MERIDIAN_V4_FACTORY_ABI } from "../config/v4";
 import { useWallet } from "../context/WalletContext";
 import {
   ANCHOR_TOKEN_ABI,
@@ -289,6 +289,16 @@ export function TokenDetailPage() {
         }
 
         const num = Number(amount);
+        if (num > 0 && token.isV4) {
+          const feeRate = Math.min(0.25, Math.max(0.001, (token.tradeFeeBps || 100) / 10000));
+          const spot = token.spotPriceAnchor > 0 ? token.spotPriceAnchor : 1e-8;
+          const est = side === "buy" ? (num * (1 - feeRate)) / spot : num * spot * (1 - feeRate);
+          if (!cancelled) {
+            setQuoteOut(est);
+            setQuoteOutWei(0n);
+          }
+          return;
+        }
         const quoterAddr = deployment?.uniswapV3?.quoterV2;
         const poolFee = deployment?.uniswapV3?.poolFee ?? 10000;
         if (num > 0 && quoterAddr) {
@@ -418,6 +428,74 @@ export function TokenDetailPage() {
       const aDec = getAnchorDecimals(token.anchorSymbol);
       const pTick = getPairTicker(token.anchorSymbol);
       const wei = side === "buy" ? parseUnits(amount, aDec) : parseEther(amount);
+
+      if (token.isV4) {
+        const isEthQuote = token.anchorSymbol === "ETH";
+        const v4Quote = (isEthQuote ? zeroAddress : token.anchorToken) as Address;
+        const [currency0, currency1] =
+          v4Quote.toLowerCase() < token.address.toLowerCase()
+            ? [v4Quote, token.address]
+            : [token.address, v4Quote];
+        const key = {
+          currency0,
+          currency1,
+          fee: MERIDIAN_V4_ADDRESSES.dynamicFeeFlag,
+          tickSpacing: MERIDIAN_V4_ADDRESSES.defaultTickSpacing,
+          hooks: MERIDIAN_V4_ADDRESSES.hook,
+        };
+        const zeroForOne =
+          side === "buy"
+            ? v4Quote.toLowerCase() === currency0.toLowerCase()
+            : token.address.toLowerCase() === currency0.toLowerCase();
+
+        const needsApproval = side === "sell" || !isEthQuote;
+        if (needsApproval) {
+          const spendTokenV4 = side === "buy" ? v4Quote : token.address;
+          const allowanceV4 = await publicClient.readContract({
+            address: spendTokenV4,
+            abi: ANCHOR_TOKEN_ABI,
+            functionName: "allowance",
+            args: [userAddress, MERIDIAN_V4_ADDRESSES.factory],
+          });
+          if (allowanceV4 < wei) {
+            setTxMsg(`Approving ${side === "buy" ? pTick : "$" + token.symbol} for Uniswap V4...`);
+            const appHash = await walletClient.writeContract({
+              address: spendTokenV4,
+              abi: ANCHOR_TOKEN_ABI,
+              functionName: "approve",
+              args: [MERIDIAN_V4_ADDRESSES.factory, wei * 10n],
+              chain: walletClient.chain,
+              account: walletClient.account!,
+            });
+            await publicClient.waitForTransactionReceipt({ hash: appHash });
+          }
+        }
+
+        setTxMsg(
+          side === "buy"
+            ? `Buying $${token.symbol} with ${amount} ${pTick} on Uniswap V4...`
+            : `Selling ${amount} $${token.symbol} for ${pTick} on Uniswap V4...`
+        );
+        const swapHash = await walletClient.writeContract({
+          address: MERIDIAN_V4_ADDRESSES.factory,
+          abi: MERIDIAN_V4_FACTORY_ABI,
+          functionName: "swapExactIn",
+          args: [key, zeroForOne, wei, 0n],
+          value: side === "buy" && isEthQuote ? wei : 0n,
+          chain: walletClient.chain,
+          account: walletClient.account!,
+        });
+        await publicClient.waitForTransactionReceipt({ hash: swapHash });
+        setLastTxHash(swapHash);
+        setTxMsg(
+          side === "buy"
+            ? `Bought $${token.symbol} via Uniswap V4!`
+            : `Sold ${amount} $${token.symbol} via Uniswap V4!`
+        );
+        await refresh();
+        return;
+      }
+
       const spendToken = side === "buy" ? token.anchorToken : token.address;
 
       const WETH_ADDR = "0x4200000000000000000000000000000000000006";
@@ -779,11 +857,6 @@ export function TokenDetailPage() {
         />
 
         {/* Live On-Chain Swap */}
-        {token.isV4 ? (
-          <div className="lg:col-span-2">
-            <V4DirectSwapPanel initialV4Token={token.address} />
-          </div>
-        ) : (
         <section className="lg:col-span-2 swiss-card rounded-3xl p-6 flex flex-col justify-between space-y-4">
           <div className="flex items-center justify-between">
             <div className="inline-flex p-1 rounded-full bg-[#F3F4F6]">
@@ -917,7 +990,6 @@ export function TokenDetailPage() {
             </div>
           )}
         </section>
-        )}
       </div>
 
       {/* On-Chain Activity: Buy/Sell History & Top Holders */}

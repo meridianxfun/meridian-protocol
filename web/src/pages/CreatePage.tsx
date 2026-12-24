@@ -148,6 +148,7 @@ export function CreatePage() {
   const [marketTab, setMarketTab] = useState<"all" | "stock" | "crypto">("all");
   const [supplyNum, setSupplyNum] = useState<number>(1_000_000_000);
   const [supplyInput, setSupplyInput] = useState("1,000,000,000");
+  const [openingMcapUsd, setOpeningMcapUsd] = useState<number>(4000);
 
   // Step 3: Fees
   const [feeRoute, setFeeRoute] = useState<FeeRoute>("holders");
@@ -465,13 +466,47 @@ export function CreatePage() {
         tokenIsCurrency1 = predictedToken.toLowerCase() > v4QuoteToken.toLowerCase();
       }
 
-      const initialSqrtPriceX96 = tokenIsCurrency1
-        ? 10_000n * (1n << 96n)
-        : (1n << 96n) / 10_000n;
-      const tickLower = tokenIsCurrency1 ? 120000 : -184200;
-      const tickUpper = tokenIsCurrency1 ? 184200 : -120000;
-      const safeLiquidity = (totalSupplyWei * 95n) / (100n * 9600n);
-      const v4Liquidity = safeLiquidity > 0n ? safeLiquidity : 10n ** 18n;
+      // Compute exact opening sqrtPriceX96, ticks & single-sided liquidity from chosen Opening MCAP
+      const quoteDecimals = anchorSymbol === "USDC" ? 6 : 18;
+      const anchorUsd = selectedAnchorObj?.priceUsd || getStockMeta(anchorSymbol).priceUsd || 2500;
+      const targetMcap = Math.max(1000, openingMcapUsd);
+      const rawTokenPerQuote =
+        ((supplyNum * anchorUsd) / targetMcap) * 10 ** (18 - quoteDecimals);
+
+      let initialSqrtPriceX96: bigint;
+      let tickLower: number;
+      let tickUpper: number;
+      let v4Liquidity: bigint;
+
+      if (tokenIsCurrency1) {
+        const sqrtP = Math.sqrt(rawTokenPerQuote);
+        initialSqrtPriceX96 =
+          (BigInt(Math.max(1, Math.floor(sqrtP * 1_000_000))) * (1n << 96n)) / 1_000_000n;
+        const curTick = Math.floor(Math.log(rawTokenPerQuote) / Math.log(1.0001));
+        tickUpper = Math.min(887220, Math.floor((curTick - 60) / 60) * 60);
+        tickLower = Math.max(-887220, tickUpper - 60000);
+        const deltaSqrt = Math.max(
+          1e-9,
+          Math.pow(1.0001, tickUpper / 2) - Math.pow(1.0001, tickLower / 2)
+        );
+        const liqNum = Math.floor((Number(totalSupplyWei) * 0.95) / deltaSqrt);
+        v4Liquidity = liqNum > 0 ? BigInt(liqNum) : 10n ** 18n;
+      } else {
+        const rawQuotePerToken = 1 / rawTokenPerQuote;
+        const sqrtP = Math.sqrt(rawQuotePerToken);
+        initialSqrtPriceX96 =
+          (BigInt(Math.max(1, Math.floor(sqrtP * 1_000_000_000))) * (1n << 96n)) /
+          1_000_000_000n;
+        const curTick = Math.floor(Math.log(rawQuotePerToken) / Math.log(1.0001));
+        tickLower = Math.max(-887220, Math.ceil((curTick + 60) / 60) * 60);
+        tickUpper = Math.min(887220, tickLower + 60000);
+        const invDelta = Math.max(
+          1e-12,
+          1 / Math.pow(1.0001, tickLower / 2) - 1 / Math.pow(1.0001, tickUpper / 2)
+        );
+        const liqNum = Math.floor((Number(totalSupplyWei) * 0.95) / invDelta);
+        v4Liquidity = liqNum > 0 ? BigInt(liqNum) : 10n ** 18n;
+      }
 
       const v4Args = [
         {
@@ -964,6 +999,34 @@ export function CreatePage() {
                 </div>
               </div>
               <p className="text-[11px] text-[#8A909E]">Whole coins, one billion (1B) to one quadrillion (1Q).</p>
+            </div>
+
+            <div className="pt-3 border-t border-[#F0F1F4] space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="block text-xs font-semibold text-[#374151]">Opening Market Cap</label>
+                <span className="text-[11px] font-mono text-emerald-700 font-semibold">
+                  ${openingMcapUsd.toLocaleString()} FDV
+                </span>
+              </div>
+              <div className="grid grid-cols-4 gap-2">
+                {[4000, 10000, 25000, 50000].map((mcap) => (
+                  <button
+                    key={mcap}
+                    type="button"
+                    onClick={() => setOpeningMcapUsd(mcap)}
+                    className={`h-10 rounded-xl text-xs font-mono font-semibold border transition ${
+                      openingMcapUsd === mcap
+                        ? "bg-[#0B0D12] text-white border-[#0B0D12]"
+                        : "bg-white border-[#E2E4EA] text-[#374151] hover:border-[#0B0D12]"
+                    }`}
+                  >
+                    ${mcap / 1000}K
+                  </button>
+                ))}
+              </div>
+              <p className="text-[11px] text-[#8A909E]">
+                Single-sided Uniswap V4 curve auto-aligned to your chosen opening market cap (0 upfront LP required).
+              </p>
             </div>
           </section>
 
