@@ -26,14 +26,55 @@ struct SwapParams {
     uint160 sqrtPriceLimitX96;
 }
 
+struct ModifyLiquidityParams {
+    int24 tickLower;
+    int24 tickUpper;
+    int256 liquidityDelta;
+    bytes32 salt;
+}
+
 library PoolIdLibrary {
     function toId(PoolKey memory key) internal pure returns (PoolId) {
         return PoolId.wrap(keccak256(abi.encode(key)));
     }
 }
 
+library BalanceDeltaLibrary {
+    function amount0(BalanceDelta delta) internal pure returns (int128) {
+        return int128(BalanceDelta.unwrap(delta) >> 128);
+    }
+
+    function amount1(BalanceDelta delta) internal pure returns (int128) {
+        return int128(BalanceDelta.unwrap(delta));
+    }
+}
+
+interface IUnlockCallback {
+    function unlockCallback(bytes calldata data) external returns (bytes memory);
+}
+
 interface IPoolManager {
     function initialize(PoolKey memory key, uint160 sqrtPriceX96) external returns (int24 tick);
+
+    function unlock(bytes calldata data) external returns (bytes memory);
+
+    function modifyLiquidity(
+        PoolKey memory key,
+        ModifyLiquidityParams memory params,
+        bytes calldata hookData
+    ) external returns (BalanceDelta callerDelta, BalanceDelta feesAccrued);
+
+    function swap(
+        PoolKey memory key,
+        SwapParams memory params,
+        bytes calldata hookData
+    ) external returns (BalanceDelta swapDelta);
+
+    function sync(Currency currency) external;
+
+    function settle() external payable returns (uint256 paid);
+
+    function take(Currency currency, address to, uint256 amount) external;
 }
 
 interface IHooks {

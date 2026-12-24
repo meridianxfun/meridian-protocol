@@ -31,21 +31,25 @@ export const INK_UNISWAP_V4 = {
   meridianV4Modules: [
     {
       name: "MeridianV4Hook.sol",
-      status: "Compiled & Unit-Tested · Pre-Mainnet Audit",
+      address: "0xf993aF2dB3F7e8214615248BDF731c765e1440c0",
+      status: "Live on Ink Mainnet · Flags 0x00C0",
       summary:
         "Dynamic anti-snipe fee decay (25% → base fee via OVERRIDE_FEE_FLAG), immutable 60/40 creator/protocol split, and 72h Social Claims escrow.",
     },
     {
       name: "MeridianV4Factory.sol",
-      status: "Compiled & Unit-Tested · Pre-Mainnet Audit",
+      address: "0x7Ad3869AfcDE3b400aB36Ff198f7479063e62830",
+      status: "Live on Ink Mainnet · Direct unlock()",
       summary:
-        "Permissionless token launcher deploying plain ERC-20 tokens directly onto Ink's official Uniswap V4 PoolManager with MeridianV4Hook attached.",
+        "Permissionless token launcher deploying plain ERC-20 tokens with single-sided LP & Native ETH (address(0)) directly onto Ink's PoolManager.",
     },
     {
       name: "MeridianStealthRegistry.sol",
-      status: "Compiled & Unit-Tested · Pre-Mainnet Audit",
+      address: "0xe90EDEB3f0d1c82C9dD31C38Ea6F00516Dd3076E",
+      status: "Live on Ink Mainnet · EIP-5564",
       summary:
-        "EIP-5564 / EIP-6538 inspired stealth meta-address registry & atomic ETH/ERC-20 stealth announcer for optional private creator fee payouts (pre-mainnet audit).",
+        "EIP-5564 / EIP-6538 inspired stealth meta-address registry & atomic ETH/ERC-20 stealth announcer for optional private creator fee payouts.",
     },
   ],
+  meridianCreate2Deployer: "0x30f09AfBAB2f7f447f29Bf40d05D3bEB8618954e",
 } as const;

@@ -630,21 +630,25 @@ const DOC_PAGES: DocPageDef[] = [
     ],
     render: ({ chainId, copied, copy }) => (
       <div className="space-y-5 text-sm sm:text-[15px] leading-relaxed text-[#374151]">
-        <Callout title="Status: Compiled & Unit-Tested (Pre-Mainnet Audit)">
-          Production launches and swaps currently run live on{" "}
-          <strong className="text-[#0B0D12]">MERIDIAN V3 (Uniswap V3)</strong>. The V4 Hook, V4 Factory,
-          CREATE2 Hook Miner, and Stealth Registry below are compiled and covered by 6/6 Hardhat unit
-          tests, awaiting final audit before Ink Mainnet deployment.
+        <Callout title="Status: Deployed on Ink Mainnet (57073) · Dual-Engine V3 + V4">
+          <strong className="text-[#0B0D12]">MERIDIAN V4 Hook, V4 Factory, CREATE2 Deployer, and Stealth Registry</strong>{" "}
+          are deployed live on Ink Mainnet (<code className="font-mono text-xs">57073</code>) targeting Uniswap V4&apos;s
+          official <code className="font-mono text-xs">PoolManager</code>, running alongside all existing{" "}
+          <strong className="text-[#0B0D12]">MERIDIAN V3</strong> pools.
         </Callout>
 
-        <SectionHeading id="v4-ink-core">Official Ink V4 contracts</SectionHeading>
+        <SectionHeading id="v4-ink-core">MERIDIAN V4 &amp; Official Ink V4 contracts</SectionHeading>
         <p>
-          Uniswap V4 core singletons are already deployed on Ink Mainnet (Chain ID{" "}
-          <code className="font-mono text-xs bg-[#F3F4F6] px-1.5 py-0.5 rounded">57073</code>).
-          MERIDIAN&apos;s V4 launcher targets these official addresses directly:
+          MERIDIAN&apos;s Uniswap V4 contracts are deployed on Ink Mainnet (Chain ID{" "}
+          <code className="font-mono text-xs bg-[#F3F4F6] px-1.5 py-0.5 rounded">57073</code>) and wired
+          directly to Ink&apos;s official V4 singletons:
         </p>
         <div className="space-y-2.5">
           {[
+            ["MeridianV4Factory", "0x7Ad3869AfcDE3b400aB36Ff198f7479063e62830", "Direct PoolManager.unlock() single-sided LP & Native ETH launcher"],
+            ["MeridianV4Hook (0x00C0)", "0xf993aF2dB3F7e8214615248BDF731c765e1440c0", "CREATE2-mined dynamic anti-snipe fee & 72h Social Claims hook"],
+            ["MeridianStealthRegistry", "0xe90EDEB3f0d1c82C9dD31C38Ea6F00516Dd3076E", "EIP-5564 / EIP-6538 stealth meta-address registry & announcer"],
+            ["MeridianCreate2Deployer", "0x30f09AfBAB2f7f447f29Bf40d05D3bEB8618954e", "Deterministic CREATE2 deployer for V4 hook permission bitmasks"],
             ["Uniswap V4 PoolManager", "0x360e68faccca8ca495c1b759fd9eee466db9fb32", "Singleton V4 pool ledger & flash accounting"],
             ["Uniswap V4 PositionManager", "0x1b35d13a2e2528f192637f14b05f0dc0e7deb566", "V4 concentrated liquidity NFT position manager"],
             ["Uniswap V4 UniversalRouter", "0x112908dac86e20e7241b0927479ea3bf935d1fa0", "Unified V3 + V4 swap router on Ink Mainnet"],

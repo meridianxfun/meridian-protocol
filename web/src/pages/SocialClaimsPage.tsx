@@ -518,18 +518,26 @@ export function SocialClaimsPage() {
             </div>
           </div>
 
-          {/* MERIDIAN V4 Modules & Privacy Roadmap */}
+          {/* MERIDIAN V4 Modules & Stealth Registry */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {INK_UNISWAP_V4.meridianV4Modules.map((mod, idx) => (
               <div key={mod.name} className="banknote-card p-5 space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <span className="w-7 h-7 bg-[#0B0D12] text-white inline-flex items-center justify-center">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="w-7 h-7 bg-[#0B0D12] text-white inline-flex items-center justify-center shrink-0">
                     {idx === 2 ? <Lock className="w-3.5 h-3.5 text-[#10B981]" /> : <Sparkles className="w-3.5 h-3.5 text-[#10B981]" />}
                   </span>
-                  <span className="text-[10px] font-mono text-[#525B6C]">{mod.status}</span>
+                  <span className="text-[10px] font-mono text-[#059669]">{mod.status}</span>
                 </div>
                 <div className="text-sm font-mono font-bold text-[#0B0D12]">{mod.name}</div>
                 <p className="text-xs text-[#525B6C] leading-relaxed">{mod.summary}</p>
+                <a
+                  href={`${INK_UNISWAP_V4.explorerBase}/${mod.address}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] font-mono text-[#0B0D12] hover:text-[#059669] break-all pt-1"
+                >
+                  {mod.address} <ExternalLink className="w-3 h-3 shrink-0" />
+                </a>
               </div>
             ))}
           </div>
