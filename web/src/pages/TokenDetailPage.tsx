@@ -56,6 +56,9 @@ function formatAge(tsSec: number): string {
 const V3_SWAP_EVENT = parseAbiItem(
   "event Swap(address indexed sender, address indexed recipient, int256 amount0, int256 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick)"
 );
+const V4_SWAP_EVENT = parseAbiItem(
+  "event Swap(bytes32 indexed id, address indexed sender, int128 amount0, int128 amount1, uint160 sqrtPriceX96, uint128 liquidity, int24 tick, uint24 fee)"
+);
 
 export function TokenDetailPage() {
   const { address: tokenParam } = useParams<{ address: string }>();
@@ -134,29 +137,158 @@ export function TokenDetailPage() {
         };
       };
 
-      // 0) Live on-chain Bonding Curve pool reserves (Uniswap V4 single-sided LP)
+      // 0) Live on-chain Bonding Curve pool reserves
       try {
-        const [pAnc, pTok] = await Promise.all([
-          publicClient.readContract({
-            address: token.anchorToken,
-            abi: ANCHOR_TOKEN_ABI,
-            functionName: "balanceOf",
-            args: [token.pool],
-          }),
-          publicClient.readContract({
+        if (token.isV4) {
+          // For V4, PoolManager is a singleton shared across all Ink pools, so ONLY read this token's balance there.
+          // Anchor (ETH) in curve is derived from this pool's net V4 swap inflows below.
+          const pTok = await publicClient.readContract({
             address: token.address,
             abi: ANCHOR_TOKEN_ABI,
             functionName: "balanceOf",
-            args: [token.pool],
-          }),
-        ]);
-        if (!cancelled) {
-          setPoolAnchorBal(Number(formatUnits(pAnc as bigint, aDec)));
-          setPoolTokenBal(Number(formatEther(pTok as bigint)));
+            args: [MERIDIAN_V4_ADDRESSES.poolManager],
+          });
+          if (!cancelled) {
+            setPoolTokenBal(Number(formatEther(pTok as bigint)));
+          }
+        } else {
+          const [pAnc, pTok] = await Promise.all([
+            publicClient.readContract({
+              address: token.anchorToken,
+              abi: ANCHOR_TOKEN_ABI,
+              functionName: "balanceOf",
+              args: [token.pool],
+            }),
+            publicClient.readContract({
+              address: token.address,
+              abi: ANCHOR_TOKEN_ABI,
+              functionName: "balanceOf",
+              args: [token.pool],
+            }),
+          ]);
+          if (!cancelled) {
+            setPoolAnchorBal(Number(formatUnits(pAnc as bigint, aDec)));
+            setPoolTokenBal(Number(formatEther(pTok as bigint)));
+          }
         }
       } catch {}
 
-      // 1) Blockscout API v2 for complete historical Uniswap V4 pool logs
+      if (token.isV4 && token.v4PoolId) {
+        // V4 Swap events are emitted by singleton PoolManager indexed by v4PoolId
+        const isEthQuote = token.anchorSymbol === "ETH";
+        const v4QuoteAddr = isEthQuote ? zeroAddress : token.anchorToken;
+        const v4TokenIs0 = token.address.toLowerCase() < v4QuoteAddr.toLowerCase();
+        const parseV4Swap = (
+          txHash: string,
+          sender: string,
+          amount0: bigint,
+          amount1: bigint,
+          sqrtPriceX96: bigint,
+          ts: number
+        ): SwapEventItem => {
+          const tokenDelta = v4TokenIs0 ? amount0 : amount1;
+          const anchorDelta = v4TokenIs0 ? amount1 : amount0;
+          // In V4 Swap event, positive tokenDelta = caller received token (Buy)
+          const isBuy = tokenDelta > 0n;
+          const absTok = tokenDelta < 0n ? -tokenDelta : tokenDelta;
+          const absAnc = anchorDelta < 0n ? -anchorDelta : anchorDelta;
+          return {
+            txHash,
+            trader: sender,
+            isBuy,
+            anchorAmount: Number(formatUnits(absAnc, aDec)),
+            tokenAmount: Number(formatEther(absTok)),
+            spotPriceAnchor: sqrtPriceX96ToAnchorPrice(sqrtPriceX96, token.address, v4QuoteAddr, aDec),
+            timestamp: ts,
+          };
+        };
+
+        // 1) Live Ink RPC getLogs on PoolManager filtered by v4PoolId
+        try {
+          const latest = await publicClient.getBlockNumber();
+          const spans = [9500n, 950n];
+          let v4Logs: any[] = [];
+          for (const span of spans) {
+            try {
+              const fromBlock = latest > span ? latest - span : 0n;
+              v4Logs = await publicClient.getLogs({
+                address: MERIDIAN_V4_ADDRESSES.poolManager,
+                event: V4_SWAP_EVENT,
+                args: { id: token.v4PoolId },
+                fromBlock,
+                toBlock: latest,
+              });
+              break;
+            } catch {}
+          }
+          const nowSec = Math.floor(Date.now() / 1000);
+          for (const l of v4Logs) {
+            const key = `${l.transactionHash}-${l.logIndex ?? 0}`;
+            const estTs = l.blockNumber
+              ? Math.max(token.createdAt || 0, nowSec - Number(latest - l.blockNumber))
+              : nowSec;
+            byTx.set(
+              key,
+              parseV4Swap(
+                l.transactionHash,
+                String(l.args.sender ?? ""),
+                l.args.amount0 ?? 0n,
+                l.args.amount1 ?? 0n,
+                l.args.sqrtPriceX96 ?? 0n,
+                estTs
+              )
+            );
+          }
+        } catch {}
+
+        // 2) Fallback/enrich with Blockscout ERC-20 token transfers involving PoolManager for older history
+        if (byTx.size === 0) {
+          try {
+            const tRes = await fetch(
+              `https://explorer.inkonchain.com/api/v2/tokens/${token.address}/transfers`
+            );
+            if (tRes.ok) {
+              const tJson = await tRes.json();
+              const pmLower = MERIDIAN_V4_ADDRESSES.poolManager.toLowerCase();
+              const facLower = MERIDIAN_V4_ADDRESSES.factory.toLowerCase();
+              for (const it of tJson.items || []) {
+                const fromL = String(it.from?.hash || "").toLowerCase();
+                const toL = String(it.to?.hash || "").toLowerCase();
+                if (fromL !== pmLower && toL !== pmLower) continue;
+                if (fromL === facLower || toL === facLower) continue;
+                const txHash = String(it.transaction_hash || it.tx_hash || "");
+                if (!txHash) continue;
+                const isBuy = fromL === pmLower;
+                const tokAmt = Number(formatEther(BigInt(it.total?.value || "0")));
+                const spot = token.spotPriceAnchor || 1e-8;
+                const ts = it.timestamp
+                  ? Math.floor(Date.parse(it.timestamp) / 1000)
+                  : Math.floor(Date.now() / 1000);
+                byTx.set(`${txHash}-${it.log_index ?? 0}`, {
+                  txHash,
+                  trader: isBuy ? String(it.to?.hash || "") : String(it.from?.hash || ""),
+                  isBuy,
+                  anchorAmount: tokAmt * spot,
+                  tokenAmount: tokAmt,
+                  spotPriceAnchor: spot,
+                  timestamp: ts,
+                });
+              }
+            }
+          } catch {}
+        }
+
+        if (!cancelled) {
+          const merged = Array.from(byTx.values()).sort((a, b) => a.timestamp - b.timestamp);
+          const netAnchorInCurve = Math.max(
+            0,
+            merged.reduce((acc, s) => acc + (s.isBuy ? s.anchorAmount : -s.anchorAmount), 0)
+          );
+          setPoolAnchorBal(netAnchorInCurve);
+          setSwapLogs(merged);
+        }
+      } else {
+      // 1) Blockscout API v2 for complete historical pool logs
       try {
         const res = await fetch(
           `https://explorer.inkonchain.com/api/v2/addresses/${token.pool}/logs`
@@ -224,6 +356,7 @@ export function TokenDetailPage() {
       if (!cancelled) {
         const merged = Array.from(byTx.values()).sort((a, b) => a.timestamp - b.timestamp);
         setSwapLogs(merged);
+      }
       }
 
       // 3) Top Holders from Ink Explorer Blockscout API v2

@@ -123,6 +123,24 @@ export function TokenChart({
   const chartRef = useRef<IChartApi | null>(null);
 
   const [engine, setEngine] = useState<ChartEngine>(poolAddress ? "dexscreener" : "native");
+
+  // Auto-fallback to live Native chart if DexScreener hasn't indexed a freshly launched pair yet
+  useEffect(() => {
+    if (!poolAddress) return;
+    let alive = true;
+    fetch(`https://api.dexscreener.com/latest/dex/pairs/ink/${poolAddress}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!alive) return;
+        if (!Array.isArray(json?.pairs) || json.pairs.length === 0) {
+          setEngine("native");
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [poolAddress]);
   const [chartStyle, setChartStyle] = useState<ChartStyle>("candles");
   const [interval, setInterval] = useState<CandleInterval>("15m");
   const [mode, setMode] = useState<"mcap" | "price">("mcap");
