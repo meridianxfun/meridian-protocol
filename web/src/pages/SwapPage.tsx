@@ -957,7 +957,7 @@ export function SwapPage({ initialMode = "swap" }: { initialMode?: "swap" | "bri
               placeholder="0"
               value={amountIn}
               onChange={(e) => {
-                setAmountIn(e.target.value);
+                setAmountIn(e.target.value.replace(",", "."));
                 setTxError(null);
               }}
               className="flex-1 min-w-0 bg-transparent text-3xl font-mono font-semibold text-[#0B0D12] placeholder:text-[#B5BBC7] focus:outline-none"

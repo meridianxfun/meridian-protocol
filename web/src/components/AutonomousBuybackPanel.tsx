@@ -217,7 +217,8 @@ export function AutonomousBuybackPanel() {
     setStatus(null);
     if (!(await ensureInk())) return;
     if (!walletClient || !publicClient) return;
-    const val = Number(fundAmount);
+    const normalizedAmt = fundAmount.trim().replace(",", ".");
+    const val = Number(normalizedAmt);
     if (!Number.isFinite(val) || val <= 0) {
       setStatus({ kind: "err", text: "Enter a valid ETH amount." });
       return;
@@ -228,12 +229,30 @@ export function AutonomousBuybackPanel() {
         address: BUYBACK_ENGINE_ADDR,
         abi: BUYBACK_ENGINE_ABI,
         functionName: "depositFees",
-        value: parseEther(fundAmount),
+        value: parseEther(normalizedAmt),
         account: address!,
         chain: undefined,
       });
       await publicClient.waitForTransactionReceipt({ hash });
-      setStatus({ kind: "ok", text: `Funded ${fundAmount} ETH into Autonomous Buyback Engine.`, tx: hash });
+      setStatus({
+        kind: "ok",
+        text: `Funded ${normalizedAmt} ETH — triggering Autonomous Keeper now…`,
+        tx: hash,
+      });
+      // Auto-ping 24/7 Cloudflare Keeper Worker so buyback executes in ~2s without waiting for the 1m cron tick
+      try {
+        const kRes = await fetch("https://meridian-buyback-keeper.quivertrade1.workers.dev/trigger", {
+          method: "POST",
+        });
+        const kJson = await kRes.json().catch(() => null);
+        if (kJson?.action === "executed_buyback" && kJson?.txHash) {
+          setStatus({
+            kind: "ok",
+            text: `Funded ${normalizedAmt} ETH & auto-executed Buyback & Burn via Keeper!`,
+            tx: kJson.txHash,
+          });
+        }
+      } catch {}
       await loadTelemetry();
     } catch (e: any) {
       setStatus({ kind: "err", text: e?.shortMessage || e?.message || "Funding failed." });

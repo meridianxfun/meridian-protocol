@@ -716,6 +716,29 @@ export function TokenDetailPage() {
   const handleCycleFees = async () => {
     setTxErr(null);
     setTxMsg(null);
+    if (token.isV4) {
+      setCycling(true);
+      try {
+        const res = await fetch("https://meridian-buyback-keeper.quivertrade1.workers.dev/trigger", {
+          method: "POST",
+        });
+        const json = await res.json().catch(() => null);
+        if (json?.action === "executed_buyback" && json?.txHash) {
+          setLastTxHash(json.txHash);
+          setTxMsg("Autonomous Buyback & Burn Keeper executed pending ETH fees!");
+        } else {
+          setTxMsg(
+            `V4 dynamic swap fees (${(token.tradeFeeBps / 100).toFixed(1)}%) accrue automatically on-chain via Uniswap V4 PoolManager & 24/7 Keeper.`
+          );
+        }
+        await refresh();
+      } catch {
+        setTxMsg("V4 dynamic swap fees accrue automatically on-chain via Uniswap V4 PoolManager.");
+      } finally {
+        setCycling(false);
+      }
+      return;
+    }
     if (!isConnected || !walletClient || !deployment?.deepFactory) {
       setShowConnectModal(true);
       return;
@@ -733,7 +756,7 @@ export function TokenDetailPage() {
       });
       await publicClient.waitForTransactionReceipt({ hash });
       setLastTxHash(hash);
-      setTxMsg(`Collected $${token.symbol} V4 LP fees — burned token fees & distributed creator share.`);
+      setTxMsg(`Collected $${token.symbol} LP fees — burned token fees & distributed creator share.`);
       await refresh();
     } catch (e: any) {
       setTxErr(e?.shortMessage || e?.message || "No fees to collect yet");
@@ -1041,7 +1064,7 @@ export function TokenDetailPage() {
               min="0"
               step="any"
               value={amount}
-              onChange={(e) => setAmount(e.target.value)}
+              onChange={(e) => setAmount(e.target.value.replace(",", "."))}
               placeholder="0.0"
               className="w-full bg-transparent text-2xl font-bold font-mono text-[#0B0D12] focus:outline-none"
             />
@@ -1385,7 +1408,7 @@ export function TokenDetailPage() {
           <div className="space-y-2 pt-2 border-t border-[#F0F1F4]">
             {[
               ["Token", token.address],
-              ["AMM Pool", token.pool],
+              [token.isV4 ? "V4 PoolManager" : "AMM Pool", token.pool],
               [`${pairTicker} Anchor`, token.anchorToken],
               ["Creator", token.creator],
             ].map(([label, addr]) => (
