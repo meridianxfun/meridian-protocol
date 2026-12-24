@@ -233,7 +233,7 @@ export function FlywheelPage() {
     [tokens]
   );
 
-  // Interactive "Run the numbers" math (1% Uniswap V3 pool fee)
+  // Interactive "Run the numbers" math (1% Uniswap V4 pool fee)
   const simTotalFeeEth = simVolumeEth * 0.01;
   const simCreatorEth = simTotalFeeEth * (simCreatorSplitPct / 100);
   const simProtocolEth = simTotalFeeEth * ((100 - simCreatorSplitPct) / 100);
@@ -253,8 +253,8 @@ export function FlywheelPage() {
           </h1>
           <p className="text-sm sm:text-base text-[#525866] leading-relaxed max-w-xl">
             {t(
-              "Every trade on MERIDIAN pays a 1% Uniswap V3 fee in its quote asset (ETH, USDC, $BEAST, or xStocks). 80% flows back to creators and permanent token burns, while 20% powers the protocol treasury and $MRDN flywheel.",
-              "MERIDIAN 上的每笔交易都会以计价资产 (ETH、USDC、$BEAST 或 xStocks) 支付 1% 的 Uniswap V3 手续费。80% 流向创建者与永久销毁，20% 驱动协议金库与 $MRDN 飞轮。"
+              "Every trade on MERIDIAN pays a 1% Uniswap V4 fee in its quote asset (ETH, USDC, $BEAST, or xStocks). 80% flows back to creators and permanent token burns, while 20% powers the protocol treasury and $MRDN flywheel.",
+              "MERIDIAN 上的每笔交易都会以计价资产 (ETH、USDC、$BEAST 或 xStocks) 支付 1% 的 Uniswap V4 手续费。80% 流向创建者与永久销毁，20% 驱动协议金库与 $MRDN 飞轮。"
             )}
           </p>
           <div className="flex flex-wrap items-center gap-2.5 pt-1">
@@ -307,7 +307,7 @@ export function FlywheelPage() {
             />
             <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/92 backdrop-blur-md border border-[#E6E7EC] text-[10px] font-mono font-semibold text-[#0B0D12] shadow-xs">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              1% V3 FEES → BURN + 3× STAKE
+              1% V4 FEES → BURN + 3× STAKE
             </div>
             <div className="absolute bottom-3 left-3 right-3 flex items-center justify-between gap-2 px-3.5 py-2 rounded-2xl bg-[#0B0D12]/90 backdrop-blur-md border border-white/15 text-white shadow-md">
               <div className="flex items-center gap-2 min-w-0">
@@ -346,7 +346,7 @@ export function FlywheelPage() {
           <div className="p-5 sm:p-7 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
             <div className="space-y-1">
               <div className="text-[11px] font-mono font-semibold uppercase tracking-wider text-[#6B7280]">
-                {t("ANNUALIZED V3 POOL FEES (1% TIER)", "年化 V3 流动性池手续费 (1% 费率)")}
+                {t("ANNUALIZED V4 POOL FEES (1% TIER)", "年化 V4 流动性池手续费 (1% 费率)")}
               </div>
               <div className="flex flex-wrap items-baseline gap-2.5">
                 <span className="font-mono text-2xl sm:text-3xl font-bold text-[#0B0D12]">
@@ -361,7 +361,7 @@ export function FlywheelPage() {
                 <span className="font-mono font-semibold text-[#0B0D12]">
                   {fees24hEth.toFixed(4)} ETH ({fmtUsdShort(fees24hUsd)})
                 </span>{" "}
-                across {tokens.length} live Ink V3 pools
+                across {tokens.length} live Ink V4 pools
               </div>
             </div>
             <span className="self-start px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-700 shrink-0">
@@ -553,8 +553,8 @@ export function FlywheelPage() {
               </h3>
               <p className="text-xs text-[#525866] leading-relaxed">
                 {t(
-                  "Buys and sells on any MERIDIAN pool pay the 1% Uniswap V3 fee in its quote asset (ETH, USDC, $BEAST, or xStocks) and token side.",
-                  "MERIDIAN 任意流动池的买卖均支付 1% Uniswap V3 手续费（以 ETH、USDC、$BEAST 或 xStocks 计价资产及代币双边收取）。"
+                  "Buys and sells on any MERIDIAN pool pay the 1% Uniswap V4 fee in its quote asset (ETH, USDC, $BEAST, or xStocks) and token side.",
+                  "MERIDIAN 任意流动池的买卖均支付 1% Uniswap V4 手续费（以 ETH、USDC、$BEAST 或 xStocks 计价资产及代币双边收取）。"
                 )}
               </p>
             </div>
@@ -622,8 +622,8 @@ export function FlywheelPage() {
             </h2>
             <p className="text-xs text-[#6B7280]">
               {t(
-                `Pick a volume amount to see where every ${simVolumeEth.toLocaleString()} ETH of Uniswap V3 volume (1% fee) flows.`,
-                `选择交易量规模，实时查看每 ${simVolumeEth.toLocaleString()} ETH 的 Uniswap V3 (1% 费率) 交易手续费去向。`
+                `Pick a volume amount to see where every ${simVolumeEth.toLocaleString()} ETH of Uniswap V4 volume (1% fee) flows.`,
+                `选择交易量规模，实时查看每 ${simVolumeEth.toLocaleString()} ETH 的 Uniswap V4 (1% 费率) 交易手续费去向。`
               )}
             </p>
           </div>
@@ -680,7 +680,7 @@ export function FlywheelPage() {
             </div>
 
             <div>
-              <div className="text-[11px] text-[#6B7280]">{t("Total 1% V3 Fees", "1% 总手续费")}</div>
+              <div className="text-[11px] text-[#6B7280]">{t("Total 1% V4 Fees", "1% 总手续费")}</div>
               <div className="font-mono text-base font-bold text-[#0B0D12]">
                 {simTotalFeeEth.toFixed(3)} ETH
               </div>
@@ -703,8 +703,8 @@ export function FlywheelPage() {
           <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#ECEEF2] text-[11px] text-[#6B7280]">
             <span>
               {t(
-                `Per ${simVolumeEth.toLocaleString()} ETH traded at 1% Uniswap V3 fee. Default MERIDIAN on-chain split is 80% creator / 20% protocol.`,
-                `按 1% Uniswap V3 手续费、每 ${simVolumeEth.toLocaleString()} ETH 交易量计算。MERIDIAN 默认链上分成为 80% 创建者 / 20% 协议。`
+                `Per ${simVolumeEth.toLocaleString()} ETH traded at 1% Uniswap V4 fee. Default MERIDIAN on-chain split is 80% creator / 20% protocol.`,
+                `按 1% Uniswap V4 手续费、每 ${simVolumeEth.toLocaleString()} ETH 交易量计算。MERIDIAN 默认链上分成为 80% 创建者 / 20% 协议。`
               )}
             </span>
             <button

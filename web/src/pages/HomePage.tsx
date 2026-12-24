@@ -138,7 +138,7 @@ export function HomePage() {
                 ))}
               </span>
               <span className="text-[11px] font-mono text-[#525A6E] truncate">
-                {anchors.length || 30} {t("Ink V3 pairs", "个 Ink V3 交易对")}
+                {anchors.length || 30} {t("Ink V4 pairs", "个 Ink V4 交易对")}
               </span>
             </div>
 
@@ -163,13 +163,13 @@ export function HomePage() {
             <p className="max-w-xl text-sm sm:text-base text-[#4A5266] leading-relaxed">
               {lang === "zh" ? (
                 <>
-                  在官方 Uniswap V3 联合曲线上无许可发射代币，支持配对{" "}
+                  在官方 Uniswap V4 联合曲线上无许可发射代币，支持配对{" "}
                   <span className="font-semibold text-[#0B0D12]">ETH、USDC、QUOTRON</span> 或官方 Ink{" "}
                   <span className="font-semibold text-[#0B0D12]">xStocks</span> 美股代币 — 首个区块即被 DexScreener 实时收录。
                 </>
               ) : (
                 <>
-                  Launch permissionless coins on an official Uniswap V3 bonding curve paired with{" "}
+                  Launch permissionless coins on an official Uniswap V4 bonding curve paired with{" "}
                   <span className="font-semibold text-[#0B0D12]">ETH, USDC, QUOTRON</span>, or official Ink{" "}
                   <span className="font-semibold text-[#0B0D12]">xStocks</span> — indexed live on DexScreener from block one.
                 </>
@@ -262,7 +262,7 @@ export function HomePage() {
                   >
                     <StockBadge symbol="NVDA" size="xs" />
                     <span>wNVDAx</span>
-                    <span className="text-[#059669]">1% V3</span>
+                    <span className="text-[#059669]">1% V4</span>
                   </Link>
                   <span className="px-2.5 py-1 bg-white/95 border border-[#E5E7EB] text-[10px] font-mono font-semibold tracking-[0.14em] text-[#0B0D12]">
                     № 57073
@@ -276,7 +276,7 @@ export function HomePage() {
                       MERIDIAN
                     </div>
                     <div className="text-[9.5px] font-mono uppercase tracking-[0.18em] text-[#525B6C] mt-1">
-                      Ink Mainnet · 100% Locked V3 LP
+                      Ink Mainnet · 100% Locked V4 LP
                     </div>
                   </div>
                   <div className="flex items-center -space-x-1.5 bg-white/95 px-2 py-1 border border-[#E5E7EB]">
@@ -322,7 +322,7 @@ export function HomePage() {
             <dd className="mt-1.5 text-2xl sm:text-3xl font-bold font-mono text-[#0F5C43] tracking-tight">
               {formatUsd(totalFeesUsd)}
             </dd>
-            <dd className="mt-1 text-xs text-[#4A5266] font-mono">1% Uniswap V3 LP</dd>
+            <dd className="mt-1 text-xs text-[#4A5266] font-mono">1% Uniswap V4 LP</dd>
           </div>
 
           <div className="border-t border-[#B8CEC1] pt-4">

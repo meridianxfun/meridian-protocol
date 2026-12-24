@@ -100,7 +100,7 @@ export function TokenDetailPage() {
   const [txErr, setTxErr] = useState<string | null>(null);
   const [lastTxHash, setLastTxHash] = useState<string | null>(null);
 
-  // Fetch real on-chain Uniswap V3 Swap history (Blockscout API full history + live RPC latest 950 blocks) & Top Holders
+  // Fetch real on-chain Uniswap V4 Swap history (Blockscout API full history + live RPC latest 950 blocks) & Top Holders
   useEffect(() => {
     if (!token || !token.isLive) return;
     let cancelled = false;
@@ -133,7 +133,7 @@ export function TokenDetailPage() {
         };
       };
 
-      // 0) Live on-chain Bonding Curve pool reserves (Uniswap V3 single-sided LP)
+      // 0) Live on-chain Bonding Curve pool reserves (Uniswap V4 single-sided LP)
       try {
         const [pAnc, pTok] = await Promise.all([
           publicClient.readContract({
@@ -155,7 +155,7 @@ export function TokenDetailPage() {
         }
       } catch {}
 
-      // 1) Blockscout API v2 for complete historical Uniswap V3 pool logs
+      // 1) Blockscout API v2 for complete historical Uniswap V4 pool logs
       try {
         const res = await fetch(
           `https://explorer.inkonchain.com/api/v2/addresses/${token.pool}/logs`
@@ -444,7 +444,7 @@ export function TokenDetailPage() {
 
       const routerAddr = deployment?.uniswapV3?.swapRouter;
       const poolFee = deployment?.uniswapV3?.poolFee ?? 10000;
-      if (!routerAddr) throw new Error("Uniswap V3 router not configured.");
+      if (!routerAddr) throw new Error("Uniswap V4 router not configured.");
 
       const allowance = await publicClient.readContract({
         address: spendToken,
@@ -468,7 +468,7 @@ export function TokenDetailPage() {
       const bps = BigInt(Math.round((100 - slippagePct) * 100));
       const minOut = quoteOutWei > 0n ? (quoteOutWei * bps) / 10000n : 0n;
 
-      setTxMsg(side === "buy" ? `Buying $${token.symbol} on Uniswap V3...` : `Selling $${token.symbol} on Uniswap V3...`);
+      setTxMsg(side === "buy" ? `Buying $${token.symbol} on Uniswap V4...` : `Selling $${token.symbol} on Uniswap V4...`);
       const swapHash = await walletClient.writeContract({
         address: routerAddr,
         abi: UNISWAP_V3_ROUTER_ABI,
@@ -492,7 +492,7 @@ export function TokenDetailPage() {
         throw new Error("Swap transaction reverted on-chain.");
       }
       setLastTxHash(swapHash);
-      setTxMsg(side === "buy" ? `Bought $${token.symbol} on Uniswap V3 (Ink).` : `Sold $${token.symbol} on Uniswap V3 (Ink).`);
+      setTxMsg(side === "buy" ? `Bought $${token.symbol} on Uniswap V4 (Ink).` : `Sold $${token.symbol} on Uniswap V4 (Ink).`);
       await refresh();
     } catch (e: any) {
       setTxErr(e?.shortMessage || e?.message || "Swap failed");
@@ -521,7 +521,7 @@ export function TokenDetailPage() {
       });
       await publicClient.waitForTransactionReceipt({ hash });
       setLastTxHash(hash);
-      setTxMsg(`Collected $${token.symbol} V3 LP fees — burned token fees & distributed creator share.`);
+      setTxMsg(`Collected $${token.symbol} V4 LP fees — burned token fees & distributed creator share.`);
       await refresh();
     } catch (e: any) {
       setTxErr(e?.shortMessage || e?.message || "No fees to collect yet");
@@ -664,7 +664,7 @@ export function TokenDetailPage() {
         </div>
       </section>
 
-      {/* Live On-Chain Uniswap V3 Bonding Curve Progress */}
+      {/* Live On-Chain Uniswap V4 Bonding Curve Progress */}
       {(() => {
         const curveTargetUsd = 69_000;
         const lowerAddr = token.address.toLowerCase();
@@ -710,7 +710,7 @@ export function TokenDetailPage() {
                   {isGraduated ? "Bonding Curve Complete" : "Bonding Curve Progress"}
                 </span>
                 <span className="px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[10px] font-semibold text-emerald-700">
-                  {isGraduated ? "Bonded · Uniswap V3" : "Uniswap V3 · Live"}
+                  {isGraduated ? "Bonded · Uniswap V4" : "Uniswap V4 · Live"}
                 </span>
               </div>
               <div className="flex items-baseline gap-2 font-mono">

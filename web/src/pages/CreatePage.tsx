@@ -1529,7 +1529,7 @@ export function CreatePage() {
 
             <div className="flex items-start gap-2 text-[11px] text-[#5B786C] pt-1">
               <Shield className="w-3.5 h-3.5 text-[#0F6B4E] shrink-0 mt-0.5" />
-              <span>Free to launch · plain ERC-20, 100% locked V3 liquidity, no owner or tax.</span>
+              <span>Free to launch · plain ERC-20, 100% locked V4 liquidity, no owner or tax.</span>
             </div>
           </div>
         </aside>

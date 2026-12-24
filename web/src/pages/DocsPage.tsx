@@ -133,8 +133,8 @@ const DOC_PAGES: DocPageDef[] = [
               desc: "Fixed-supply ERC-20 minted once at launch. No owner, no mint function, no pause, and no hidden transfer tax.",
             },
             {
-              title: "2. Uniswap V3 Bonding Curve",
-              desc: "Single-sided Uniswap V3 pool anchored to an official Ink xStock or crypto pair — $0 LP needed, permanently locked NFT, and auto-indexed by DexScreener.",
+              title: "2. Uniswap V4 Bonding Curve",
+              desc: "Single-sided Uniswap V4 pool anchored to an official Ink xStock or crypto pair — $0 LP needed, permanently locked NFT, and auto-indexed by DexScreener.",
             },
             {
               title: "3. MeridianX Vaults",
@@ -309,23 +309,23 @@ const DOC_PAGES: DocPageDef[] = [
   {
     slug: "trading",
     group: "Using MERIDIAN",
-    title: "Trading & Uniswap V3",
-    subtitle: "Single-sided Uniswap V3 bonding curves starting at $4,000 MCAP, DexScreener auto-indexing, and native ETH support.",
+    title: "Trading & Uniswap V4",
+    subtitle: "Single-sided Uniswap V4 bonding curves starting at $4,000 MCAP, DexScreener auto-indexing, and native ETH support.",
     toc: [
-      { id: "amm-curve", label: "Single-sided V3 curve" },
+      { id: "amm-curve", label: "Single-sided V4 curve" },
       { id: "native-eth", label: "Native ETH auto-wrap" },
       { id: "slippage", label: "QuoterV2 & SwapRouter02" },
       { id: "charts", label: "Live chart, history & holders" },
     ],
     render: () => (
       <div className="space-y-5 text-sm sm:text-[15px] leading-relaxed text-[#374151]">
-        <SectionHeading id="amm-curve">Single-sided V3 curve</SectionHeading>
+        <SectionHeading id="amm-curve">Single-sided V4 curve</SectionHeading>
         <p>
           Every launch deploys directly onto official{" "}
-          <strong className="text-[#0B0D12]">Uniswap V3 on Ink Mainnet</strong> (1% LP fee tier,{" "}
+          <strong className="text-[#0B0D12]">Uniswap V4 on Ink Mainnet</strong> (1% LP fee tier,{" "}
           <code className="font-mono text-xs bg-[#F3F4F6] px-1.5 py-0.5 rounded">tickSpacing = 200</code>) with 100% of
           supply placed in a permanently locked single-sided concentrated liquidity range starting at{" "}
-          <strong className="text-[#0B0D12]">$4,000 opening market cap</strong>. Because it is a real Uniswap V3 pool,
+          <strong className="text-[#0B0D12]">$4,000 opening market cap</strong>. Because it is a real Uniswap V4 pool,
           every token is automatically indexed by <strong className="text-[#0B0D12]">DexScreener</strong> from the very
           first swap.
         </p>
@@ -352,7 +352,7 @@ const DOC_PAGES: DocPageDef[] = [
         <p>
           Token detail pages render a live <strong className="text-[#0B0D12]">TradingView Candlestick Chart</strong>,
           complete <strong className="text-[#0B0D12]">Buy / Sell History</strong>, and{" "}
-          <strong className="text-[#0B0D12]">Top Holders</strong> sourced directly from Uniswap V3{" "}
+          <strong className="text-[#0B0D12]">Top Holders</strong> sourced directly from Uniswap V4{" "}
           <code className="font-mono text-xs bg-[#F3F4F6] px-1.5 py-0.5 rounded">Swap</code> events and Ink Explorer.
         </p>
       </div>
@@ -372,7 +372,7 @@ const DOC_PAGES: DocPageDef[] = [
       <div className="space-y-5 text-sm sm:text-[15px] leading-relaxed text-[#374151]">
         <SectionHeading id="fee-tiers">LP fee split</SectionHeading>
         <p>
-          Every Uniswap V3 pool collects a <strong className="text-[#0B0D12]">1.00% LP trading fee</strong> on the
+          Every Uniswap V4 pool collects a <strong className="text-[#0B0D12]">1.00% LP trading fee</strong> on the
           permanently locked LP NFT. When fees are collected via{" "}
           <code className="font-mono text-xs bg-[#F3F4F6] px-1.5 py-0.5 rounded">collectFees()</code>,{" "}
           <strong className="text-[#0B0D12]">80%</strong> of anchor fees go to the configured creator/split wallets,{" "}
@@ -406,7 +406,7 @@ const DOC_PAGES: DocPageDef[] = [
           Anyone can call <code className="font-mono text-xs bg-[#F3F4F6] px-1.5 py-0.5 rounded">collectFees(token)</code>{" "}
           on <code className="font-mono text-xs bg-[#F3F4F6] px-1.5 py-0.5 rounded">MeridianV3Factory</code> from the
           token page or your <Link to="/profile" className="text-emerald-700 font-semibold hover:underline">Profile</Link>{" "}
-          page to harvest accrued Uniswap V3 LP fees, burn token fees to the dead address, and distribute anchor fees.
+          page to harvest accrued Uniswap V4 LP fees, burn token fees to the dead address, and distribute anchor fees.
         </p>
       </div>
     ),
@@ -562,23 +562,23 @@ const DOC_PAGES: DocPageDef[] = [
           <ContractRow
             label="MeridianV3Factory (MERIDIAN)"
             addr={factoryAddr}
-            note="Uniswap V3 single-sided bonding-curve launcher (30 DEX-liquid anchors · DexScreener-native)"
+            note="Uniswap V4 single-sided bonding-curve launcher (30 DEX-liquid anchors · DexScreener-native)"
             chainId={chainId}
             copied={copied}
             copy={copy}
           />
           <ContractRow
-            label="Uniswap V3 Factory (Ink)"
+            label="Uniswap V4 Factory (Ink)"
             addr="0x640887A9ba3A9C53Ed27D0F7e8246A4F933f3424"
-            note="Official Uniswap V3 Pool Factory on Ink Mainnet"
+            note="Official Uniswap V4 Pool Factory on Ink Mainnet"
             chainId={chainId}
             copied={copied}
             copy={copy}
           />
           <ContractRow
-            label="Uniswap V3 SwapRouter02 (Ink)"
+            label="Uniswap V4 SwapRouter02 (Ink)"
             addr="0x177778F19E89dD1012BdBe603F144088A95C4B53"
-            note="Official Uniswap V3 Swap Router on Ink Mainnet"
+            note="Official Uniswap V4 Swap Router on Ink Mainnet"
             chainId={chainId}
             copied={copied}
             copy={copy}
@@ -627,14 +627,13 @@ const DOC_PAGES: DocPageDef[] = [
       { id: "v4-ink-core", label: "Official Ink V4 contracts" },
       { id: "v4-hook-miner", label: "MeridianV4Hook & CREATE2 miner" },
       { id: "stealth-registry", label: "EIP-5564 Stealth Registry" },
+      { id: "xstock-baskets", label: "One-Click xStock Baskets" },
     ],
     render: ({ chainId, copied, copy }) => (
       <div className="space-y-5 text-sm sm:text-[15px] leading-relaxed text-[#374151]">
-        <Callout title="Status: Deployed on Ink Mainnet (57073) · Dual-Engine V3 + V4">
-          <strong className="text-[#0B0D12]">MERIDIAN V4 Hook, V4 Factory, CREATE2 Deployer, and Stealth Registry</strong>{" "}
-          are deployed live on Ink Mainnet (<code className="font-mono text-xs">57073</code>) targeting Uniswap V4&apos;s
-          official <code className="font-mono text-xs">PoolManager</code>, running alongside all existing{" "}
-          <strong className="text-[#0B0D12]">MERIDIAN V3</strong> pools.
+        <Callout title="Status: Live on Ink Mainnet (57073) · 100% Uniswap V4">
+          <strong className="text-[#0B0D12]">MERIDIAN V4 Hook, V4 Factory, CREATE2 Deployer, Stealth Registry, and One-Click xStock Basket Router</strong>{" "}
+          are deployed live on Ink Mainnet (<code className="font-mono text-xs">57073</code>) and verified on Sourcify (<code className="font-mono text-xs">exact_match</code>).
         </Callout>
 
         <SectionHeading id="v4-ink-core">MERIDIAN V4 &amp; Official Ink V4 contracts</SectionHeading>
@@ -647,11 +646,12 @@ const DOC_PAGES: DocPageDef[] = [
           {[
             ["MeridianV4Factory", "0x7Ad3869AfcDE3b400aB36Ff198f7479063e62830", "Direct PoolManager.unlock() single-sided LP & Native ETH launcher"],
             ["MeridianV4Hook (0x00C0)", "0xf993aF2dB3F7e8214615248BDF731c765e1440c0", "CREATE2-mined dynamic anti-snipe fee & 72h Social Claims hook"],
+            ["MeridianXStockBasket", "0xEd98d8adD328Cd311E605C64fFc0f85546A90771", "Atomic 1-tx One-Click xStock Basket router (AI, Index, Frontier Tech)"],
             ["MeridianStealthRegistry", "0xe90EDEB3f0d1c82C9dD31C38Ea6F00516Dd3076E", "EIP-5564 / EIP-6538 stealth meta-address registry & announcer"],
             ["MeridianCreate2Deployer", "0x30f09AfBAB2f7f447f29Bf40d05D3bEB8618954e", "Deterministic CREATE2 deployer for V4 hook permission bitmasks"],
             ["Uniswap V4 PoolManager", "0x360e68faccca8ca495c1b759fd9eee466db9fb32", "Singleton V4 pool ledger & flash accounting"],
             ["Uniswap V4 PositionManager", "0x1b35d13a2e2528f192637f14b05f0dc0e7deb566", "V4 concentrated liquidity NFT position manager"],
-            ["Uniswap V4 UniversalRouter", "0x112908dac86e20e7241b0927479ea3bf935d1fa0", "Unified V3 + V4 swap router on Ink Mainnet"],
+            ["Uniswap V4 UniversalRouter", "0x112908dac86e20e7241b0927479ea3bf935d1fa0", "Unified Uniswap V4 swap router on Ink Mainnet"],
             ["Uniswap V4 Quoter", "0x8928074CA1b241D8Ec02815881c1Af11E8bC5219", "Off-chain dynamic hook fee quote simulator"],
           ].map(([label, addr, note]) => (
             <ContractRow
@@ -702,6 +702,21 @@ const DOC_PAGES: DocPageDef[] = [
           simulator and stealth format previewer at{" "}
           <Link to="/v4" className="text-emerald-700 font-semibold hover:underline">
             /v4
+          </Link>
+          .
+        </p>
+
+        <SectionHeading id="xstock-baskets">One-Click xStock Baskets</SectionHeading>
+        <p>
+          <code className="font-mono text-xs bg-[#F3F4F6] px-1.5 py-0.5 rounded">MeridianXStockBasket.sol</code>{" "}
+          (<code className="font-mono text-xs bg-[#F3F4F6] px-1.5 py-0.5 rounded">0xEd98…0771</code>) enables
+          curated on-chain equity baskets — such as the{" "}
+          <strong className="text-[#0B0D12]">AI xStock Basket (wNVDAx + wANTx + wPLTRx)</strong>,{" "}
+          <strong className="text-[#0B0D12]">US Index Core (wSPYx + wQQQx)</strong>, and{" "}
+          <strong className="text-[#0B0D12]">Frontier Tech (wAAPLx + wTSLAx + wSPCXx)</strong> — purchasable
+          with Native ETH in a single atomic transaction at{" "}
+          <Link to="/baskets" className="text-emerald-700 font-semibold hover:underline">
+            /baskets
           </Link>
           .
         </p>
@@ -763,29 +778,29 @@ const DOC_PAGES: DocPageDef[] = [
         <SectionHeading id="phase-1">Phase 1 · Core DeFi Suite &amp; $MRDN Flywheel (Live)</SectionHeading>
         <ul className="list-disc pl-5 space-y-2">
           <li>
-            <strong className="text-[#0B0D12]">Permissionless Uniswap V3 Launchpad</strong>: 26+ live V3 pools launched with $0 upfront LP, permanently locked LP NFTs, 80% creator fee share, and 32+ verified quote pairs (ETH, USDC, Ink-native assets, and 13 tokenized xStocks).
+            <strong className="text-[#0B0D12]">Permissionless Uniswap V4 Launchpad</strong>: 26+ live V4 pools launched with $0 upfront LP, permanently locked LP NFTs, 80% creator fee share, and 32+ verified quote pairs (ETH, USDC, Ink-native assets, and 13 tokenized xStocks).
           </li>
           <li>
             <strong className="text-[#0B0D12]">$MRDN Staking, Burn &amp; Live Flywheel</strong>: On-chain staking (<code className="font-mono text-xs">/stake</code>), permanent burn sink (<code className="font-mono text-xs">0x0000…dEaD</code>), live flywheel dashboard (<code className="font-mono text-xs">/flywheel</code>), and real-time protocol analytics (<code className="font-mono text-xs">/analytics</code>).
           </li>
           <li>
-            <strong className="text-[#0B0D12]">Full Trading Hub</strong>: Concentrated V3 LP manager (<code className="font-mono text-xs">/pools</code>), 16-chain cross-chain bridge (<code className="font-mono text-xs">/bridge</code>), leveraged xStock vaults (<code className="font-mono text-xs">/deepx</code>), on-chain tools (<code className="font-mono text-xs">/tools</code>), and the 235+ market Obsidian Perps cockpit (<code className="font-mono text-xs">/perps</code>, up to 40× leverage).
+            <strong className="text-[#0B0D12]">Full Trading Hub</strong>: Concentrated V4 LP manager (<code className="font-mono text-xs">/pools</code>), 16-chain cross-chain bridge (<code className="font-mono text-xs">/bridge</code>), leveraged xStock vaults (<code className="font-mono text-xs">/deepx</code>), on-chain tools (<code className="font-mono text-xs">/tools</code>), and the 235+ market Obsidian Perps cockpit (<code className="font-mono text-xs">/perps</code>, up to 40× leverage).
           </li>
           <li>
-            <strong className="text-[#0B0D12]">MERIDIAN Wallet v0.1 (Chrome MV3)</strong>: Open-source non-custodial Ink &amp; EVM browser wallet with AES-256-GCM encrypted vault, EIP-6963 dApp provider, xStocks portfolio, and native Ink V3 swaps.
+            <strong className="text-[#0B0D12]">MERIDIAN Wallet v0.1 (Chrome MV3)</strong>: Open-source non-custodial Ink &amp; EVM browser wallet with AES-256-GCM encrypted vault, EIP-6963 dApp provider, xStocks portfolio, and native Ink V4 swaps.
           </li>
         </ul>
 
         <SectionHeading id="phase-2-v2">Phase 2 · MERIDIAN V2 Protocol &amp; Pro Terminal (In Progress)</SectionHeading>
         <ul className="list-disc pl-5 space-y-2">
           <li>
-            <strong className="text-[#0B0D12]">Uniswap V4 Dual-Engine &amp; Custom Hook (MeridianV4Hook)</strong>: Native Uniswap V4 pool launches on Ink with programmatic dynamic anti-snipe fees (10% → 1%), lower gas via Singleton PoolManager, and native ETH liquidity — while preserving all existing V3 pools.
+            <strong className="text-[#0B0D12]">Uniswap V4 Dual-Engine &amp; Custom Hook (MeridianV4Hook)</strong>: Native Uniswap V4 pool launches on Ink with programmatic dynamic anti-snipe fees (10% → 1%), lower gas via Singleton PoolManager, and native ETH liquidity — while preserving all existing V4 pools.
           </li>
           <li>
             <strong className="text-[#0B0D12]">Autonomous Buyback &amp; Burn Engine</strong>: Automated on-chain fee routing to market-buy $MRDN, stream yield to stakers, and permanently burn supply without manual sweeps.
           </li>
           <li>
-            <strong className="text-[#0B0D12]">Next-Gen V3 + V4 Pools Directory</strong>: Unified all-Ink LP discovery table with 48h sparklines, Fees/Liquidity efficiency metrics, xStock filters, and 1-click liquidity management.
+            <strong className="text-[#0B0D12]">Next-Gen Uniswap V4 Pools Directory</strong>: Unified all-Ink LP discovery table with 48h sparklines, Fees/Liquidity efficiency metrics, xStock filters, and 1-click liquidity management.
           </li>
           <li>
             <strong className="text-[#0B0D12]">MERIDIAN PRO Ink Terminal (Private Beta → Public)</strong>: Standalone Obsidian trench terminal (<code className="font-mono text-xs">pro.meridianx.fun</code>) covering all Ink DEX pools with 3-column live Pulse, 1-click ETH Quick-Buy, and unified trader portfolio.

@@ -433,7 +433,7 @@ export function ProfilePage() {
       setPendingWeth(Number(formatEther((pendWethRaw as bigint) ?? 0n)));
       setPendingMrdn(Number(formatEther((pendMrdnRaw as bigint) ?? 0n)));
 
-      // Read active Uniswap V3 LP NFTs (up to 15)
+      // Read active Uniswap V4 LP NFTs (up to 15)
       const lpCount = Math.min(Number((lpCountRaw as bigint) ?? 0n), 15);
       if (lpCount > 0) {
         const symMap = new Map<string, string>();
@@ -597,7 +597,7 @@ export function ProfilePage() {
       });
       const receipt = await publicClient.waitForTransactionReceipt({ hash });
       if (receipt.status === "reverted") throw new Error("Collect fees reverted on-chain.");
-      setActionMsg(`Collected V3 LP fees for $${t.symbol}.`);
+      setActionMsg(`Collected V4 LP fees for $${t.symbol}.`);
       await refresh();
     } catch (e: any) {
       setActionErr(e?.shortMessage || e?.message || "No fees to claim yet.");
@@ -741,7 +741,7 @@ export function ProfilePage() {
         sub: hideUsdOnCard ? "Zero lock-up" : formatUsd(stakedMrdnUsd),
       },
       {
-        label: "UNISWAP V3 LP NFTS",
+        label: "UNISWAP V4 LP NFTS",
         val: `${lpPositions.length}`,
         sub: "Active on Ink",
       },
@@ -1108,7 +1108,7 @@ export function ProfilePage() {
                   </div>
                 </div>
                 <div className="rounded-xl bg-white/5 p-2.5">
-                  <div className="text-[9px] text-white/60 uppercase">V3 LP NFTs</div>
+                  <div className="text-[9px] text-white/60 uppercase">V4 LP NFTs</div>
                   <div className="font-mono font-bold text-white mt-0.5 tabular-nums">{lpPositions.length}</div>
                 </div>
                 <div className="rounded-xl bg-white/5 p-2.5">
@@ -1140,7 +1140,7 @@ export function ProfilePage() {
                 </button>
                 <a
                   href={`https://x.com/intent/tweet?text=${encodeURIComponent(
-                    `Tracking my @inkonchain DeFi portfolio on @Meridianfun:\n\n• Season 1 Points (3× Boost): ${s1PointsTotal.toLocaleString("en-US")} pts\n• $MRDN Staked: ${formatCompact(stakedMrdn)}\n• Active V3 LP NFTs: ${lpPositions.length}\n\nCheck yours live at https://meridianx.fun/profile`
+                    `Tracking my @inkonchain DeFi portfolio on @Meridianfun:\n\n• Season 1 Points (3× Boost): ${s1PointsTotal.toLocaleString("en-US")} pts\n• $MRDN Staked: ${formatCompact(stakedMrdn)}\n• Active V4 LP NFTs: ${lpPositions.length}\n\nCheck yours live at https://meridianx.fun/profile`
                   )}`}
                   target="_blank"
                   rel="noreferrer"
@@ -1322,12 +1322,12 @@ export function ProfilePage() {
             </div>
           </div>
 
-          {/* Uniswap V3 LP Positions Card */}
+          {/* Uniswap V4 LP Positions Card */}
           <div className="swiss-card rounded-3xl p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Droplets className="w-4 h-4 text-emerald-600" />
-                <h2 className="text-sm font-bold text-[#0B0D12]">Uniswap V3 LP NFTs ({lpPositions.length})</h2>
+                <h2 className="text-sm font-bold text-[#0B0D12]">Uniswap V4 LP NFTs ({lpPositions.length})</h2>
               </div>
               <Link
                 to="/pools"
@@ -1339,9 +1339,9 @@ export function ProfilePage() {
 
             {lpPositions.length === 0 ? (
               <div className="rounded-2xl bg-[#FAFAF8] border border-[#E2E4EA] p-5 text-center space-y-2">
-                <p className="text-xs font-semibold text-[#0B0D12]">No active Uniswap V3 LP NFTs yet</p>
+                <p className="text-xs font-semibold text-[#0B0D12]">No active Uniswap V4 LP NFTs yet</p>
                 <p className="text-[11px] text-[#6B7280]">
-                  Farm up to 1% V3 trading fees on Ink with concentrated CLMM ranges.
+                  Farm up to 1% V4 trading fees on Ink with concentrated CLMM ranges.
                 </p>
                 <Link
                   to="/pools"

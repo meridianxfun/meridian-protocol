@@ -21,7 +21,7 @@ export function TokensPage() {
         <div className="space-y-1.5">
           <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-emerald-700">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-            Ink Mainnet · Uniswap V3 Bonding Curve
+            Ink Mainnet · Uniswap V4 Bonding Curve
           </div>
           <h1 className="font-serif text-3xl sm:text-4xl text-[#0B0D12] leading-tight">
             Explore Markets

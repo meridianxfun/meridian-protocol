@@ -57,7 +57,7 @@ export function ShareCardModal({ token, userBalance = 0, onClose }: ShareCardMod
     // Top brand header
     ctx.fillStyle = "#10B981";
     ctx.font = "600 18px ui-monospace, SFMono-Regular, Menlo, monospace";
-    ctx.fillText("MERIDIAN · INK MAINNET · UNISWAP V3", 72, 92);
+    ctx.fillText("MERIDIAN · INK MAINNET · UNISWAP V4", 72, 92);
 
     ctx.fillStyle = "rgba(255,255,255,0.55)";
     ctx.font = "500 18px ui-monospace, SFMono-Regular, Menlo, monospace";

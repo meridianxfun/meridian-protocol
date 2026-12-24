@@ -22,7 +22,7 @@ const STAKING_ADDRESS = "0xc2842f9e1a65c846cdb362d55fdb2e65a100577a" as Address;
 const STAKED_TOPIC0 = "0x9e71bc8eea02a63969f509818f2dafb9254532904319f9dbda79b67bd34a5f3d";
 const EXCLUDED_ADDRS = new Set([
   "0x000000000000000000000000000000000000dead",
-  "0x5555457620132d1f6ed8f33a9931a7a773efefe7", // MRDN V3 pool
+  "0x5555457620132d1f6ed8f33a9931a7a773efefe7", // MRDN V4 pool
   "0x7c504193ce1ac4ae4c54187cb7ce526c135c88bc", // Factory
   "0xc2842f9e1a65c846cdb362d55fdb2e65a100577a", // MeridianStaking (broken out per individual staker)
 ]);

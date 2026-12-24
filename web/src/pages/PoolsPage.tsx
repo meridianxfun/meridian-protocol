@@ -37,7 +37,7 @@ const MAX_UINT256 = (1n << 256n) - 1n;
 const FEE_TIERS = [
   { fee: 500, label: "0.05%", spacing: 10, minTick: -887270, maxTick: 887270, descEn: "Stable / bluechip", descZh: "稳定币 / 主流" },
   { fee: 3000, label: "0.3%", spacing: 60, minTick: -887220, maxTick: 887220, descEn: "Standard pairs", descZh: "标准交易对" },
-  { fee: 10000, label: "1%", spacing: 200, minTick: -887200, maxTick: 887200, descEn: "Max V3 fee · High APR", descZh: "最高 1% 费率 · 高 APR" },
+  { fee: 10000, label: "1%", spacing: 200, minTick: -887200, maxTick: 887200, descEn: "Max V4 fee · High APR", descZh: "最高 1% 费率 · 高 APR" },
 ] as const;
 
 const RANGE_PRESETS = [
@@ -446,7 +446,7 @@ export function PoolsPage() {
         const ds = dexStats[tk.pool.toLowerCase()] || dexStats[tk.address.toLowerCase()];
         const vol24h = Math.max(tk.volume24hUsd || 0, ds?.volume24hUsd || 0);
         const tvlUsd = ds?.liquidityUsd && ds.liquidityUsd > 0 ? ds.liquidityUsd : Math.max(tk.fdvUsd * 0.25, 0);
-        const feeRate = 0.01; // MERIDIAN V3 launch pools use 1% max fee tier
+        const feeRate = 0.01; // MERIDIAN V4 launch pools use 1% max fee tier
         const fees24h = vol24h * feeRate;
         const baseApr = tvlUsd > 100 ? ((fees24h * 365) / tvlUsd) * 100 : 0;
         const tightApr = Math.min(baseApr * 21.5, 9999);
@@ -647,7 +647,7 @@ export function PoolsPage() {
     }
   };
 
-  // Load user's Uniswap V3 LP positions
+  // Load user's Uniswap V4 LP positions
   const loadPositions = useCallback(async () => {
     if (!userAddress) {
       setPositions([]);
@@ -816,7 +816,7 @@ export function PoolsPage() {
 
       // Step 1: Create & initialize pool if needed
       if (!poolAddr) {
-        setStatusMsg(t("Initializing Uniswap V3 pool…", "正在初始化 Uniswap V3 资金池…"));
+        setStatusMsg(t("Initializing Uniswap V4 pool…", "正在初始化 Uniswap V4 资金池…"));
         const pBPerA = Number(initPriceBPerA);
         const p1Per0 = aIs0 ? pBPerA : 1 / pBPerA;
         const sqrtPriceX96 = encodeSqrtPriceX96(p1Per0, t0.decimals, t1.decimals);
@@ -875,7 +875,7 @@ export function PoolsPage() {
       const ethValue = t0.isNativeEth ? amt0Desired : t1.isNativeEth ? amt1Desired : 0n;
       const deadline = BigInt(Math.floor(Date.now() / 1000) + 1200);
 
-      setStatusMsg(t("Adding liquidity on Uniswap V3…", "正在向 Uniswap V3 注入流动性…"));
+      setStatusMsg(t("Adding liquidity on Uniswap V4…", "正在向 Uniswap V4 注入流动性…"));
       const mintHash = await walletClient.writeContract({
         address: POSITION_MANAGER,
         abi: NFPM_ABI,
@@ -1018,15 +1018,15 @@ export function PoolsPage() {
         <div className="space-y-2">
           <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-sm bg-[#0B3B2C] text-[#F2F6F3] text-[10px] font-mono font-bold uppercase tracking-wider">
             <Droplets className="w-3 h-3 text-emerald-300" />
-            {t("Series V2 · Uniswap V3 CLMM · Ink Mainnet", "V2 纪元 · Uniswap V3 集中流动性 · Ink 主网")}
+            {t("Series V2 · Uniswap V4 CLMM · Ink Mainnet", "V2 纪元 · Uniswap V4 集中流动性 · Ink 主网")}
           </div>
           <h1 className="font-serif text-4xl sm:text-5xl tracking-tight text-[#0B3B2C]">
             {t("Liquidity Pools", "流动性资金池")}
           </h1>
           <p className="text-sm text-[#3D5A4E] max-w-xl">
             {t(
-              "Provide concentrated Uniswap V3 liquidity (±5% Turbo to Full Range) across $MRDN, xStocks, and every MERIDIAN launch on Ink Mainnet.",
-              "在 Ink 主网通过 Uniswap V3 集中流动性区间（±5% 极速至全区间）为 $MRDN、xStocks 与所有 MERIDIAN 发射池提供深度。"
+              "Provide concentrated Uniswap V4 liquidity (±5% Turbo to Full Range) across $MRDN, xStocks, and every MERIDIAN launch on Ink Mainnet.",
+              "在 Ink 主网通过 Uniswap V4 集中流动性区间（±5% 极速至全区间）为 $MRDN、xStocks 与所有 MERIDIAN 发射池提供深度。"
             )}
           </p>
         </div>
@@ -1063,7 +1063,7 @@ export function PoolsPage() {
           <dd className="text-[10px] font-mono text-[#3D5A4E]">{t("Est. from 24h fees · variable", "基于 24h 手续费估算 · 浮动")}</dd>
         </div>
         <div className="border-t border-[#B8CEC1] pt-3">
-          <dt className="text-[11px] font-mono uppercase tracking-wider text-[#3D5A4E]">{t("Active V3 Pools", "活跃 V3 池")}</dt>
+          <dt className="text-[11px] font-mono uppercase tracking-wider text-[#3D5A4E]">{t("Active V4 Pools", "活跃 V4 池")}</dt>
           <dd className="mt-1 text-xl sm:text-2xl font-bold font-mono text-[#0B3B2C] tabular-nums">
             {poolSummary.count}
           </dd>
@@ -1121,7 +1121,7 @@ export function PoolsPage() {
             <div>
               <h2 className="font-serif text-xl sm:text-2xl text-[#0B3B2C] inline-flex items-center gap-2">
                 <TrendingUp className="w-4 h-4 text-[#0F5C43]" />
-                {t("Pool Discovery · 1% V3 Fee Tier", "资金池发现 · 1% V3 费率")}
+                {t("Pool Discovery · 1% V4 Fee Tier", "资金池发现 · 1% V4 费率")}
               </h2>
               <p className="text-xs text-[#3D5A4E] mt-0.5">
                 {t(
@@ -1191,7 +1191,7 @@ export function PoolsPage() {
           {filteredTopPools.length === 0 ? (
             <div className="py-10 text-center text-xs font-mono text-[#3D5A4E]">
               {topYieldPools.length === 0
-                ? t("Loading live Ink V3 pool yields…", "正在加载 Ink V3 资金池实时收益率…")
+                ? t("Loading live Ink V4 pool yields…", "正在加载 Ink V4 资金池实时收益率…")
                 : t("No pools match your filter.", "没有符合筛选条件的资金池。")}
             </div>
           ) : (
@@ -1674,7 +1674,7 @@ export function PoolsPage() {
                 <div className="flex items-center justify-between">
                   <span className="text-[#6B7280]">{t("Status", "状态")}</span>
                   <span className={`font-semibold ${poolAddr ? "text-emerald-600" : "text-amber-600"}`}>
-                    {poolAddr ? t("Active V3 Pool", "活跃 V3 池") : t("Not Initialized", "尚未初始化")}
+                    {poolAddr ? t("Active V4 Pool", "活跃 V4 池") : t("Not Initialized", "尚未初始化")}
                   </span>
                 </div>
                 {poolAddr && (
@@ -1755,11 +1755,11 @@ export function PoolsPage() {
             )}
 
             <div className="swiss-card rounded-3xl p-5 space-y-2 text-xs text-[#525866] leading-relaxed">
-              <div className="font-semibold text-[#0B0D12]">{t("Direct On-Chain Uniswap V3", "官方 Uniswap V3 链上直连")}</div>
+              <div className="font-semibold text-[#0B0D12]">{t("Direct On-Chain Uniswap V4", "官方 Uniswap V4 链上直连")}</div>
               <p>
                 {t(
-                  "LP positions are minted directly as official Uniswap V3 NFTs to your wallet on Ink Mainnet. MERIDIAN never custodies your LP tokens — claim fees or remove liquidity anytime.",
-                  "流动性头寸直接以官方 Uniswap V3 NFT 形式铸造至您的钱包，MERIDIAN 零托管，您可随时领取手续费或移除流动性。"
+                  "LP positions are minted directly as official Uniswap V4 NFTs to your wallet on Ink Mainnet. MERIDIAN never custodies your LP tokens — claim fees or remove liquidity anytime.",
+                  "流动性头寸直接以官方 Uniswap V4 NFT 形式铸造至您的钱包，MERIDIAN 零托管，您可随时领取手续费或移除流动性。"
                 )}
               </p>
             </div>
@@ -1769,7 +1769,7 @@ export function PoolsPage() {
         /* My LP Positions Tab */
         <section className="swiss-card rounded-3xl p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-[#0B0D12]">{t("Your Uniswap V3 LP NFTs", "我的 Uniswap V3 LP NFT")}</h2>
+            <h2 className="text-sm font-semibold text-[#0B0D12]">{t("Your Uniswap V4 LP NFTs", "我的 Uniswap V4 LP NFT")}</h2>
             <button
               type="button"
               onClick={loadPositions}
@@ -1796,7 +1796,7 @@ export function PoolsPage() {
             <div className="py-10 text-center text-xs font-mono text-[#6B7280]">{t("Loading on-chain positions…", "正在加载链上 LP 头寸…")}</div>
           ) : positions.length === 0 ? (
             <div className="py-10 text-center space-y-3">
-              <p className="text-sm text-[#6B7280]">{t("No active Uniswap V3 LP positions found for this wallet.", "该钱包暂无活跃的 Uniswap V3 LP 头寸。")}</p>
+              <p className="text-sm text-[#6B7280]">{t("No active Uniswap V4 LP positions found for this wallet.", "该钱包暂无活跃的 Uniswap V4 LP 头寸。")}</p>
               <button
                 type="button"
                 onClick={() => setTab("add")}

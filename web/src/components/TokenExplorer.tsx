@@ -699,14 +699,14 @@ export function TokenExplorer({
         ) : filtered.length === 0 ? (
           <div className="swiss-card rounded-3xl p-10 sm:p-12 text-center space-y-4">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-semibold text-emerald-700">
-              Live Ink Mainnet · Uniswap V3 Bonding Curve
+              Live Ink Mainnet · Uniswap V4 Bonding Curve
             </div>
             <h3 className="font-serif text-2xl sm:text-3xl text-[#0B0D12]">
               {tokens.length === 0 ? "No coins launched yet." : "No markets match this filter."}
             </h3>
             <p className="text-xs sm:text-sm text-[#525866] max-w-md mx-auto">
               {tokens.length === 0
-                ? "Launch the first permissionless coin on Uniswap V3 paired with ETH, USDC, QUOTRON, or official Ink xStocks."
+                ? "Launch the first permissionless coin on Uniswap V4 paired with ETH, USDC, QUOTRON, or official Ink xStocks."
                 : "Try resetting your filter or launch a new coin paired with this asset."}
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
@@ -843,7 +843,7 @@ export function TokenExplorer({
                       return (
                         <div className="space-y-1">
                           <div className="flex items-center justify-between text-[10px] font-mono text-[#6B7280]">
-                            <span>{isBonded ? "Bonded · Uniswap V3" : "Bonding curve"}</span>
+                            <span>{isBonded ? "Bonded · Uniswap V4" : "Bonding curve"}</span>
                             <span className="font-semibold text-emerald-700">{curvePct.toFixed(1)}%</span>
                           </div>
                           <div className="h-1.5 w-full rounded-full bg-[#ECEEF2] overflow-hidden">

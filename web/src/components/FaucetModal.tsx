@@ -58,7 +58,7 @@ export function FaucetModal({ open, onClose }: { open: boolean; onClose: () => v
         </div>
 
         <p className="text-xs text-[#525866] mb-3">
-          Every MERIDIAN Uniswap V3 pool and MeridianX leveraged vault settles directly against official ERC-20 contracts on Ink Mainnet (57073).
+          Every MERIDIAN Uniswap V4 pool and MeridianX leveraged vault settles directly against official ERC-20 contracts on Ink Mainnet (57073).
         </p>
 
         <div className="flex items-center gap-2 mb-3">

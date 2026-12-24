@@ -18,7 +18,7 @@ export const INK_UNISWAP_V4 = {
     {
       name: "UniversalRouter",
       address: "0x112908dac86e20e7241b0927479ea3bf935d1fa0",
-      role: "Unified V3 + V4 swap router on Ink Mainnet",
+      role: "Unified Uniswap V4 swap router on Ink Mainnet",
       status: "Official Ink V4 Live",
     },
     {

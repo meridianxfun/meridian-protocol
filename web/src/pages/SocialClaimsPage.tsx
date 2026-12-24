@@ -468,24 +468,24 @@ export function SocialClaimsPage() {
       ) : (
         /* V4 & Privacy Architecture Tab */
         <div className="space-y-6">
-          {/* Status Banner — Explicitly Distinguishing Live V3 vs V4 Pre-Mainnet */}
+          {/* Status Banner — Explicitly Distinguishing Live V4 vs V4 Pre-Mainnet */}
           <div className="banknote-card p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="space-y-1.5">
               <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-[0.14em] text-[#059669] font-semibold">
                 <Layers className="w-3.5 h-3.5" /> MERIDIAN V4 Architecture · Ink Mainnet (57073)
               </div>
               <h2 className="font-serif text-3xl text-[#0B0D12]">
-                Uniswap V4 Hooks &amp; Privacy Roadmap
+                Uniswap V4 Hooks &amp; Stealth Registry
               </h2>
               <p className="text-xs sm:text-sm text-[#525B6C] max-w-2xl">
-                Production launches and swaps currently execute live on <strong>MERIDIAN V3 (Uniswap V3)</strong>. Below are Ink&apos;s official Uniswap V4 core contracts and MERIDIAN&apos;s newly compiled V4 Hook &amp; Factory modules undergoing pre-mainnet audit.
+                Production launches and swaps execute live on <strong>MERIDIAN V4 (Uniswap V4)</strong> on Ink Mainnet (57073), verified on Sourcify with exact bytecode match across Hook, Factory, CREATE2 Deployer, and Stealth Registry.
               </p>
             </div>
             <Link
               to="/pools"
               className="banknote-btn-primary px-5 py-3 text-xs font-mono uppercase tracking-[0.14em] font-semibold inline-flex items-center gap-2 shrink-0 self-start md:self-center"
             >
-              Live V3 Pools <ArrowRight className="w-3.5 h-3.5" />
+              Live V4 Pools <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           </div>
 

@@ -312,6 +312,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                         { to: "/tools", label: t("On-Chain Tools", "链上工具箱"), sub: t("Wrap, Burn, Airdrop", "封装 · 销毁 · 空投"), active: isTools },
                         { to: "/burn", label: t("Burn Dashboard", "销毁看板"), sub: t("$MRDN supply burn", "$MRDN 永久销毁"), active: isBurn },
                         { to: "/leaderboard", label: t("Season 1 Points", "第一季积分"), sub: t("Live leaderboard", "实时排行榜"), active: isLeaderboard },
+                        { to: "/baskets", label: t("xStock Baskets", "xStock 篮子"), sub: t("1-tx AI & index equities", "一键买入美股篮子"), active: location.pathname.startsWith("/baskets") },
                         { to: "/claims", label: t("Social Claims & V4", "社交领取与 V4"), sub: t("X, Kick, V4 & Stealth", "社交分润 · V4 · 隐私"), active: location.pathname.startsWith("/claims") || location.pathname.startsWith("/v4") },
                         { to: "/docs", label: t("Docs & Contracts", "协议文档"), sub: t("Ink Mainnet ABIs", "Ink 主网合约"), active: location.pathname.startsWith("/docs") },
                       ].map((item) => (
@@ -590,7 +591,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                     heading: t("TRADE", "交易"),
                     items: [
                       { label: t("Markets", "市场"), sub: t("Live Ink tokens", "Ink 实时市场"), to: "/tokens" },
-                      { label: t("Swap", "兑换"), sub: t("V3 instant route", "V3 极速兑换"), to: "/swap" },
+                      { label: t("Swap", "兑换"), sub: t("V4 instant route", "V4 极速兑换"), to: "/swap" },
                       { label: t("Bridge", "跨链桥"), sub: t("16+ chains ↔ Ink", "16+ 公链跨链"), to: "/bridge" },
                       { label: t("Perps", "永续合约"), sub: t("Up to 40× Hyperliquid", "最高 40× 杠杆"), to: "/perps" },
                     ],
@@ -598,7 +599,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   {
                     heading: t("LAUNCH & EARN", "发射与收益"),
                     items: [
-                      { label: t("Launch Token", "发射代币"), sub: t("100% locked V3 LP", "100% 锁池发射"), to: "/create" },
+                      { label: t("Launch Token", "发射代币"), sub: t("100% locked V4 LP", "100% 锁池发射"), to: "/create" },
                       { label: t("CLMM Pools", "集中流动性"), sub: t("Add & manage LP", "添加与管理 LP"), to: "/pools" },
                       { label: t("Vaults", "杠杆金库"), sub: t("3× / 5× xStocks", "3× / 5× 美股金库"), to: "/deepx" },
                       { label: t("Stake $MRDN", "质押 $MRDN"), sub: t("On-chain staking", "链上质押分红"), to: "/stake" },
@@ -613,6 +614,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                       { label: t("Flywheel", "飞轮机制"), sub: t("Protocol loop", "协议飞轮"), to: "/flywheel" },
                       { label: t("Analytics", "数据看板"), sub: t("TVL & volume", "实时数据"), to: "/analytics" },
                       { label: t("Leaderboard", "排行榜"), sub: t("Points & ranks", "积分排行"), to: "/leaderboard" },
+                      { label: t("xStock Baskets", "xStock 篮子"), sub: t("1-tx equity baskets", "一键买入美股篮子"), to: "/baskets" },
                       { label: t("Social Claims & V4", "社交领取与 V4"), sub: t("X, Kick & V4 hooks", "社交分润与 V4"), to: "/claims" },
                       { label: t("Docs", "协议文档"), sub: t("Contracts & guides", "合约与指南"), to: "/docs" },
                     ],

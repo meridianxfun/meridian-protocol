@@ -98,7 +98,7 @@ export function LiveActivityTape() {
         text:
           tk.volume24hUsd > 0
             ? `MCAP ${formatUsd(tk.fdvUsd)} · 24h ${formatUsd(tk.volume24hUsd)}`
-            : `MCAP ${formatUsd(tk.fdvUsd)} · ${tk.anchorSymbol} V3`,
+            : `MCAP ${formatUsd(tk.fdvUsd)} · ${tk.anchorSymbol} V4`,
       });
     }
 
@@ -112,7 +112,7 @@ export function LiveActivityTape() {
         to: `/tokens/${tk.address}`,
         kind: "launch",
         badge: "NEW",
-        text: `$${tk.symbol}/${tk.anchorSymbol} live on Ink V3`,
+        text: `$${tk.symbol}/${tk.anchorSymbol} live on Ink V4`,
       });
     }
 
@@ -123,7 +123,7 @@ export function LiveActivityTape() {
         to: "/analytics",
         kind: "analytics",
         badge: "ANALYTICS",
-        text: `${tokens.length} V3 pools · ${formatCompact(ecoBurn)} ecosystem tokens burned`,
+        text: `${tokens.length} V4 pools · ${formatCompact(ecoBurn)} ecosystem tokens burned`,
       });
     }
 
@@ -134,7 +134,7 @@ export function LiveActivityTape() {
           to: "/analytics",
           kind: "analytics",
           badge: "INK MAINNET",
-          text: "MERIDIAN Permissionless V3 Launchpad · 32+ Pairs · 100% On-Chain",
+          text: "MERIDIAN Permissionless V4 Launchpad · 32+ Pairs · 100% On-Chain",
         },
         {
           id: "fallback-2",
@@ -148,7 +148,7 @@ export function LiveActivityTape() {
           to: "/pools",
           kind: "hot",
           badge: "CLMM LP",
-          text: "Farm 1% V3 pools with tight range presets on meridianx.fun/pools",
+          text: "Farm 1% V4 pools with tight range presets on meridianx.fun/pools",
         },
       ];
     }

@@ -468,8 +468,8 @@ export function ToolsPage() {
           </h1>
           <p className="text-sm text-[#525866] max-w-xl">
             {t(
-              "Permissionless on-chain utilities for Ink builders and traders: Wrap/Unwrap WETH, permanent token burn, batch airdrop, and Uniswap V3 pool inspector.",
-              "专为 Ink 建设者与交易员打造的链上工具：ETH/WETH 封装解封、永久销毁、批量空投分发及 Uniswap V3 池子检测器。"
+              "Permissionless on-chain utilities for Ink builders and traders: Wrap/Unwrap WETH, permanent token burn, batch airdrop, and Uniswap V4 pool inspector.",
+              "专为 Ink 建设者与交易员打造的链上工具：ETH/WETH 封装解封、永久销毁、批量空投分发及 Uniswap V4 池子检测器。"
             )}
           </p>
         </div>
@@ -835,16 +835,16 @@ export function ToolsPage() {
                   </div>
                 </div>
                 <div className="rounded-2xl bg-[#FAFAF8] border border-[#E2E4EA] p-3.5">
-                  <div className="text-[11px] text-[#6B7280]">{t("Uniswap V3 Pools", "Uniswap V3 池子")}</div>
+                  <div className="text-[11px] text-[#6B7280]">{t("Uniswap V4 Pools", "Uniswap V4 池子")}</div>
                   <div className="mt-1 text-base font-bold font-mono text-emerald-700">{inspected.pools.length}</div>
                   <div className="text-[11px] text-[#6B7280]">{t("WETH / USDC", "WETH / USDC")}</div>
                 </div>
               </div>
 
               <div className="space-y-2">
-                <div className="text-xs font-semibold text-[#525866]">{t("Discovered V3 Pools", "已发现的 V3 流动性池")}</div>
+                <div className="text-xs font-semibold text-[#525866]">{t("Discovered V4 Pools", "已发现的 V4 流动性池")}</div>
                 {inspected.pools.length === 0 ? (
-                  <div className="text-xs text-[#6B7280]">{t("No WETH/USDC Uniswap V3 pools found yet.", "暂未发现 WETH/USDC 交易对池子。")}</div>
+                  <div className="text-xs text-[#6B7280]">{t("No WETH/USDC Uniswap V4 pools found yet.", "暂未发现 WETH/USDC 交易对池子。")}</div>
                 ) : (
                   <div className="divide-y divide-[#ECEEF2] border border-[#E2E4EA] rounded-2xl overflow-hidden bg-white">
                     {inspected.pools.map((p) => (
@@ -883,7 +883,7 @@ export function ToolsPage() {
                 { label: "WETH", addr: WETH_ADDR },
                 { label: "USDC", addr: USDC_ADDR },
                 { label: "$MRDN", addr: MRDN_ADDR },
-                { label: "V3 Factory", addr: UNISWAP_V3_FACTORY },
+                { label: "V4 Factory", addr: UNISWAP_V3_FACTORY },
               ].map((row) => (
                 <div key={row.label} className="flex items-center justify-between gap-2">
                   <span className="text-[#6B7280] font-medium">{row.label}</span>

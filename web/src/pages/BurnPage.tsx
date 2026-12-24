@@ -141,7 +141,7 @@ export function BurnPage() {
               Buyback &amp; <em className="italic text-orange-600">Burn</em>
             </h1>
             <p className="text-sm text-[#525866] leading-relaxed">
-              Every MERIDIAN Uniswap V3 pool permanently burns sell-side LP fees straight to{" "}
+              Every MERIDIAN Uniswap V4 pool permanently burns sell-side LP fees straight to{" "}
               <span className="font-mono text-[#0B0D12]">0x0000…dEaD</span> — anyone can trigger
               live fee burns on-chain below.
             </p>

@@ -648,8 +648,8 @@ export function StakePage() {
           </h1>
           <p className="text-sm sm:text-[15px] text-[#525866] leading-relaxed">
             {t(
-              "The pool backs the MERIDIAN flywheel. It earns dual WETH & $MRDN rewards from Ink Uniswap V3 launches and a 3× Season 1 Points boost.",
-              "质押池为 MERIDIAN 飞轮提供核心支撑，实时赚取 Ink Uniswap V3 协议 WETH + $MRDN 双重收益，并享第一季 3× 积分加成。"
+              "The pool backs the MERIDIAN flywheel. It earns dual WETH & $MRDN rewards from Ink Uniswap V4 launches and a 3× Season 1 Points boost.",
+              "质押池为 MERIDIAN 飞轮提供核心支撑，实时赚取 Ink Uniswap V4 协议 WETH + $MRDN 双重收益，并享第一季 3× 积分加成。"
             )}
           </p>
         </div>
@@ -903,8 +903,8 @@ export function StakePage() {
 
           <p className="text-sm text-[#525866] leading-relaxed">
             {t(
-              "Every MERIDIAN Uniswap V3 swap charges 1% fees: sell-side fees are permanently burned to 0x…dEaD, while protocol WETH and $MRDN rewards flow to stakers. Unstake anytime with zero lock-in.",
-              "MERIDIAN 每笔 Uniswap V3 交易收取 1% 手续费：卖单费用永久打入黑洞 0x…dEaD 销毁，同时协议 WETH 与 $MRDN 奖励实时流向质押者。无锁仓，随时可赎回。"
+              "Every MERIDIAN Uniswap V4 swap charges 1% fees: sell-side fees are permanently burned to 0x…dEaD, while protocol WETH and $MRDN rewards flow to stakers. Unstake anytime with zero lock-in.",
+              "MERIDIAN 每笔 Uniswap V4 交易收取 1% 手续费：卖单费用永久打入黑洞 0x…dEaD 销毁，同时协议 WETH 与 $MRDN 奖励实时流向质押者。无锁仓，随时可赎回。"
             )}
           </p>
 

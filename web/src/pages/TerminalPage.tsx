@@ -191,7 +191,7 @@ function TokenAvatar({ symbol, imageUrl, isMeridian }: { symbol: string; imageUr
       )}
       {isMeridian && (
         <span
-          title="MERIDIAN Native V3"
+          title="MERIDIAN Native V4"
           className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 text-[#0B0E14] text-[9px] font-black flex items-center justify-center ring-2 ring-[#0B0E14]"
         >
           M
@@ -517,7 +517,7 @@ export function TerminalPage() {
     return () => window.clearInterval(id);
   }, []);
 
-  // Merge MERIDIAN V3 Factory pools + all Ink DEX pools
+  // Merge MERIDIAN V4 Factory pools + all Ink DEX pools
   const mergedTokens = useMemo<TerminalToken[]>(() => {
     const map = new Map<string, TerminalToken>();
 
@@ -537,7 +537,7 @@ export function TerminalPage() {
         map.set(addr, {
           ...existing,
           isMeridian: true,
-          dexName: "MERIDIAN V3",
+          dexName: "MERIDIAN V4",
           imageUrl: mt.imageURI || existing.imageUrl,
           mcapUsd: Math.max(mcap, existing.mcapUsd),
           liqUsd: Math.max(liq, existing.liqUsd),
@@ -551,7 +551,7 @@ export function TerminalPage() {
           symbol: mt.symbol,
           name: mt.name,
           quoteSymbol: mt.anchorSymbol || "ETH",
-          dexName: "MERIDIAN V3",
+          dexName: "MERIDIAN V4",
           isMeridian: true,
           imageUrl: mt.imageURI || undefined,
           priceUsd: mt.priceUsd || 0,
@@ -676,7 +676,7 @@ export function TerminalPage() {
       if (!walletClient) throw new Error("Wallet client not ready");
 
       const value = parseEther(quickBuyEth);
-      // Probe Uniswap V3 fee tiers (10000 -> 3000 -> 500) via QuoterV2
+      // Probe Uniswap V4 fee tiers (10000 -> 3000 -> 500) via QuoterV2
       let bestFee: number | null = tk.isMeridian ? 10000 : null;
       if (!bestFee) {
         let bestOut = 0n;
@@ -708,7 +708,7 @@ export function TerminalPage() {
       }
 
       if (!bestFee) {
-        // Non-Uniswap-V3 Ink DEX token -> route user smoothly to Swap page
+        // Non-Uniswap-V4 Ink DEX token -> route user smoothly to Swap page
         setToast({
           kind: "err",
           text: `$${tk.symbol} trades on ${tk.dexName}. Opening Swap / DexScreener...`,
@@ -740,7 +740,7 @@ export function TerminalPage() {
       await publicClient.waitForTransactionReceipt({ hash });
       setToast({
         kind: "ok",
-        text: `Bought ${quickBuyEth} ETH of $${tk.symbol} on Ink V3!`,
+        text: `Bought ${quickBuyEth} ETH of $${tk.symbol} on Ink V4!`,
       });
     } catch (e: any) {
       setToast({

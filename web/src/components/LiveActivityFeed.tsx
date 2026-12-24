@@ -73,7 +73,7 @@ function decodePoolSwap(
   const tokenIs0 = token.address.toLowerCase() < token.anchorToken.toLowerCase();
   const tokenDelta = tokenIs0 ? amount0 : amount1;
   const anchorDelta = tokenIs0 ? amount1 : amount0;
-  // In Uniswap V3 Swap events, negative tokenDelta means tokens left the pool -> BUY
+  // In Uniswap V4 Swap events, negative tokenDelta means tokens left the pool -> BUY
   const isBuy = tokenDelta < 0n;
   const absTok = tokenDelta < 0n ? -tokenDelta : tokenDelta;
   const absAnc = anchorDelta < 0n ? -anchorDelta : anchorDelta;

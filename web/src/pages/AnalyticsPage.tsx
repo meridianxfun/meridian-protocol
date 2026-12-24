@@ -232,7 +232,7 @@ export function AnalyticsPage() {
     [tokens]
   );
 
-  // Simulator calculations (1% V3 fee tier, 20% protocol / 80% creator + burn)
+  // Simulator calculations (1% V4 fee tier, 20% protocol / 80% creator + burn)
   const simDailyFees = simDailyVol * 0.01;
   const simAnnualFees = simDailyFees * 365;
   const simAnnualProtocolRev = simAnnualFees * 0.2;
@@ -292,13 +292,13 @@ export function AnalyticsPage() {
   };
 
   const shareOnXUrl = `https://x.com/intent/tweet?text=${encodeURIComponent(
-    `MERIDIAN Protocol Analytics on @inkonchain (100% On-Chain):\n\n• Total TVL: ${fmtUsdShort(totalTvlUsd)}\n• 24h DEX Volume: ${fmtUsdShort(totalVol24hUsd)} (${fmtUsdShort(annualizedFeesUsd)}/yr fee run-rate)\n• $MRDN Supply Removed: ${removedPct.toFixed(2)}% (${formatCompact(effectiveBurned)} burned + ${formatCompact(effectiveStaked)} staked)\n• ${tokens.length} live Uniswap V3 pools & ${anchors.length} verified pairs\n\nLive dashboard: https://meridianx.fun/analytics`
+    `MERIDIAN Protocol Analytics on @inkonchain (100% On-Chain):\n\n• Total TVL: ${fmtUsdShort(totalTvlUsd)}\n• 24h DEX Volume: ${fmtUsdShort(totalVol24hUsd)} (${fmtUsdShort(annualizedFeesUsd)}/yr fee run-rate)\n• $MRDN Supply Removed: ${removedPct.toFixed(2)}% (${formatCompact(effectiveBurned)} burned + ${formatCompact(effectiveStaked)} staked)\n• ${tokens.length} live Uniswap V4 pools & ${anchors.length} verified pairs\n\nLive dashboard: https://meridianx.fun/analytics`
   )}`;
 
   const contractsList = [
     {
       name: "MeridianV3Factory",
-      role: t("Permissionless V3 Launchpad (80/20 Fee Split)", "无许可 V3 发射工厂 (80/20 手续费分成)"),
+      role: t("Permissionless V4 Launchpad (80/20 Fee Split)", "无许可 V4 发射工厂 (80/20 手续费分成)"),
       addr: deployment?.deepFactory || "0x7c504193ce1aC4Ae4C54187CB7ce526c135c88bc",
     },
     {
@@ -317,12 +317,12 @@ export function AnalyticsPage() {
       addr: deployment?.deepXVaultFactory || "0x8cee3b0e8B58A4A60080747D8b6a15c1D8E348fA",
     },
     {
-      name: "Uniswap V3 Factory (Ink)",
+      name: "Uniswap V4 Factory (Ink)",
       role: t("Native Concentrated Liquidity Pools", "Ink 原生集中流动性池"),
       addr: V3_FACTORY_ADDR,
     },
     {
-      name: "Uniswap V3 Position Manager",
+      name: "Uniswap V4 Position Manager",
       role: t("Non-Custodial LP NFT Custody", "非托管 LP NFT 仓位管理"),
       addr: V3_NFPM_ADDR,
     },
@@ -347,8 +347,8 @@ export function AnalyticsPage() {
           </h1>
           <p className="text-sm text-[#525866] max-w-2xl">
             {t(
-              "Real-time TVL, Uniswap V3 volume, protocol fee run-rate, $MRDN supply deflation, and verified smart-contract architecture on Ink Mainnet.",
-              "实时追踪 Ink 主网上的总锁仓价值 (TVL)、Uniswap V3 交易量、协议费用年化、$MRDN 通缩销毁及已验证智能合约。"
+              "Real-time TVL, Uniswap V4 volume, protocol fee run-rate, $MRDN supply deflation, and verified smart-contract architecture on Ink Mainnet.",
+              "实时追踪 Ink 主网上的总锁仓价值 (TVL)、Uniswap V4 交易量、协议费用年化、$MRDN 通缩销毁及已验证智能合约。"
             )}
           </p>
         </div>
@@ -409,7 +409,7 @@ export function AnalyticsPage() {
             {fmtUsdShort(totalVol24hUsd)}
           </div>
           <div className="text-[11px] text-[#6B7280]">
-            {totalTxns24h > 0 ? `${totalTxns24h.toLocaleString()} swaps / 24h` : `${tokens.length} active V3 pools`}
+            {totalTxns24h > 0 ? `${totalTxns24h.toLocaleString()} swaps / 24h` : `${tokens.length} active V4 pools`}
           </div>
         </div>
 
@@ -572,8 +572,8 @@ export function AnalyticsPage() {
               </div>
               <div className="text-xs text-white/80">
                 {t(
-                  "1% V3 Swap Fee → 80% Creator/Community + Permanent Token Burn · 20% Protocol Treasury",
-                  "1% V3 交易手续费 → 80% 归创建者/社区并永久销毁代币 · 20% 归协议金库"
+                  "1% V4 Swap Fee → 80% Creator/Community + Permanent Token Burn · 20% Protocol Treasury",
+                  "1% V4 交易手续费 → 80% 归创建者/社区并永久销毁代币 · 20% 归协议金库"
                 )}
               </div>
             </div>
@@ -606,8 +606,8 @@ export function AnalyticsPage() {
             </h2>
             <p className="text-xs text-[#6B7280]">
               {t(
-                "Model MERIDIAN's annualized on-chain fee generation across all 1% Uniswap V3 pools as Ink volume scales.",
-                "模拟随着 Ink 生态交易量增长，MERIDIAN 全网 1% V3 流动池的年化手续费与金库收入规模。"
+                "Model MERIDIAN's annualized on-chain fee generation across all 1% Uniswap V4 pools as Ink volume scales.",
+                "模拟随着 Ink 生态交易量增长，MERIDIAN 全网 1% V4 流动池的年化手续费与金库收入规模。"
               )}
             </p>
           </div>
@@ -684,7 +684,7 @@ export function AnalyticsPage() {
         <div className="p-5 sm:p-6 border-b border-[#ECEEF2] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
             <h2 className="font-serif text-2xl text-[#0B0D12]">
-              {t("Top On-Chain Markets (Uniswap V3)", "链上核心流动池排行 (Uniswap V3)")}
+              {t("Top On-Chain Markets (Uniswap V4)", "链上核心流动池排行 (Uniswap V4)")}
             </h2>
             <p className="text-xs text-[#6B7280]">
               {t(
