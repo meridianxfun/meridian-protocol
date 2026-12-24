@@ -608,7 +608,7 @@ export function CreatePage() {
       }
 
       await refresh();
-      navigate(newV4Token ? `/swap?v4Token=${newV4Token}` : "/swap");
+      navigate(newV4Token ? `/tokens/${newV4Token}` : "/tokens");
     } catch (e: any) {
       setStatusMsg(null);
       setError(e?.shortMessage || e?.message || "Launch transaction failed");
