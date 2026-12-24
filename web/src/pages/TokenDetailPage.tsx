@@ -677,7 +677,7 @@ export function TokenDetailPage() {
             + Wallet
           </button>
           <a
-            href={`https://dexscreener.com/ink/${token.pool}`}
+            href={`https://dexscreener.com/ink/${token.v4PoolId || token.pool}`}
             target="_blank"
             rel="noreferrer"
             className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 font-semibold hover:bg-emerald-100 transition whitespace-nowrap shrink-0"
@@ -853,7 +853,7 @@ export function TokenDetailPage() {
           volume24hUsd={swapLogs.reduce((acc, s) => acc + s.anchorAmount * anchorPriceUsd, 0)}
           tradeCount={swapLogs.length}
           swapLogs={swapLogs}
-          poolAddress={token.pool}
+          poolAddress={token.v4PoolId || token.pool}
         />
 
         {/* Live On-Chain Swap */}
