@@ -14,7 +14,95 @@ import {
 import type { Address } from "viem";
 import { useLanguage } from "../context/LanguageContext";
 import { useLaunchpadData } from "../hooks/useLaunchpadData";
-import { StockBadge, TokenAvatar } from "./Brand";
+import { getStockMeta } from "../config/stocks";
+import { TokenAvatar } from "./Brand";
+
+function resolveLocalLogo(symbol: string): string | undefined {
+  const raw = symbol.trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const aliases: Record<string, string> = {
+    WETH: "ETH",
+    ETH: "ETH",
+    USDCE: "USDC",
+    USDC: "USDC",
+    USDT: "USDT0",
+    USDT0: "USDT0",
+    USD0: "USDT0",
+    KBTC: "KBTC",
+    WBTC: "KBTC",
+    CBBTC: "KBTC",
+    WEETH: "WEETH",
+    EZETH: "EZETH",
+    RSETH: "RSETH",
+    WSTETH: "ETH",
+    CBETH: "ETH",
+    LINK: "LINK",
+    XAUT0: "XAUT0",
+    XAUT: "XAUT0",
+    RLUSD: "RLUSD",
+    USDG: "USDG",
+    PYUSD: "PYUSD",
+    GHO: "GHO",
+    EURC: "EURC",
+    SOLVBTC: "SOLVBTC",
+    WFRAX: "WFRAX",
+    FRAX: "WFRAX",
+  };
+  if (aliases[raw]) {
+    const m = getStockMeta(aliases[raw]);
+    if (m.logo) return m.logo;
+  }
+  // Check exact or xStock stripped (e.g. wNVDAx -> NVDA, NVDAx -> NVDA)
+  const direct = getStockMeta(symbol);
+  if (direct.logo) return direct.logo;
+  const stripped = raw.replace(/^W(?=[A-Z]{2,}X$)/, "").replace(/X$/, "");
+  if (stripped && stripped !== raw) {
+    const sm = getStockMeta(stripped);
+    if (sm.logo) return sm.logo;
+  }
+  return undefined;
+}
+
+function PoolTokenLogo({
+  symbol,
+  address,
+  primarySrc,
+  sizeClass = "w-7 h-7",
+}: {
+  symbol: string;
+  address?: string;
+  primarySrc?: string;
+  sizeClass?: string;
+}) {
+  const candidates = useMemo(() => {
+    const list: string[] = [];
+    const local = resolveLocalLogo(symbol);
+    if (local) list.push(local);
+    if (primarySrc && !primarySrc.includes("missing")) list.push(primarySrc);
+    if (address && address.startsWith("0x") && address.length === 42) {
+      list.push(`https://dd.dexscreener.com/ds-data/tokens/ink/${address.toLowerCase()}.png`);
+    }
+    return Array.from(new Set(list));
+  }, [symbol, address, primarySrc]);
+
+  const [idx, setIdx] = useState(0);
+  useEffect(() => {
+    setIdx(0);
+  }, [symbol, address, primarySrc]);
+
+  const src = candidates[idx];
+  if (!src) {
+    return <TokenAvatar symbol={symbol} size="sm" />;
+  }
+  return (
+    <img
+      src={src}
+      alt={symbol}
+      loading="lazy"
+      onError={() => setIdx((i) => i + 1)}
+      className={`${sizeClass} rounded-full border-2 border-white object-cover bg-white shrink-0`}
+    />
+  );
+}
 
 export interface InkEcosystemPool {
   id: string;
@@ -126,9 +214,23 @@ export function AllInkPoolsExplorer({ onSelectForAddLp }: AllInkPoolsExplorerPro
         "https://api.geckoterminal.com/api/v2/networks/ink/pools?include=base_token,quote_token,dex&page=2&sort=h24_volume_usd_desc",
         "https://api.geckoterminal.com/api/v2/networks/ink/pools?include=base_token,quote_token,dex&page=1&sort=h24_tx_count_desc",
       ];
-      const responses = await Promise.allSettled(
-        urls.map((u) => fetch(u, { headers: { Accept: "application/json" } }).then((r) => (r.ok ? r.json() : null)))
-      );
+      const [responses, bsTokensRes] = await Promise.all([
+        Promise.allSettled(
+          urls.map((u) => fetch(u, { headers: { Accept: "application/json" } }).then((r) => (r.ok ? r.json() : null)))
+        ),
+        fetch("https://explorer.inkonchain.com/api/v2/tokens?type=ERC-20")
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+      ]);
+
+      const bsIconByAddr = new Map<string, string>();
+      for (const tk of bsTokensRes?.items || []) {
+        const h = String(tk?.address || tk?.address_hash || "").toLowerCase();
+        const icon = tk?.icon_url;
+        if (h && typeof icon === "string" && icon.startsWith("http")) {
+          bsIconByAddr.set(h, icon);
+        }
+      }
 
       const byAddr = new Map<string, InkEcosystemPool>();
 
@@ -188,10 +290,16 @@ export function AllInkPoolsExplorer({ onSelectForAddLp }: AllInkPoolsExplorerPro
             name: `${baseSymbol} / ${quoteSymbol}`,
             baseSymbol,
             baseAddress,
-            baseImage: baseInfo.image_url && !String(baseInfo.image_url).includes("missing") ? baseInfo.image_url : undefined,
+            baseImage:
+              (baseInfo.image_url && !String(baseInfo.image_url).includes("missing")
+                ? baseInfo.image_url
+                : undefined) || bsIconByAddr.get(baseAddress.toLowerCase()),
             quoteSymbol,
             quoteAddress,
-            quoteImage: quoteInfo.image_url && !String(quoteInfo.image_url).includes("missing") ? quoteInfo.image_url : undefined,
+            quoteImage:
+              (quoteInfo.image_url && !String(quoteInfo.image_url).includes("missing")
+                ? quoteInfo.image_url
+                : undefined) || bsIconByAddr.get(quoteAddress.toLowerCase()),
             dexName,
             dexId,
             feePct,
@@ -468,24 +576,18 @@ export function AllInkPoolsExplorer({ onSelectForAddLp }: AllInkPoolsExplorerPro
                       <td className="py-3.5 pl-5 pr-3">
                         <div className="flex items-center gap-3">
                           <div className="flex items-center -space-x-2 shrink-0">
-                            {pool.baseImage ? (
-                              <img
-                                src={pool.baseImage}
-                                alt={pool.baseSymbol}
-                                className="w-7 h-7 rounded-full border-2 border-white object-cover bg-white"
-                              />
-                            ) : (
-                              <TokenAvatar symbol={pool.baseSymbol} size="sm" />
-                            )}
-                            {pool.quoteImage ? (
-                              <img
-                                src={pool.quoteImage}
-                                alt={pool.quoteSymbol}
-                                className="w-6 h-6 rounded-full border-2 border-white object-cover bg-white"
-                              />
-                            ) : (
-                              <StockBadge symbol={pool.quoteSymbol} size="sm" />
-                            )}
+                            <PoolTokenLogo
+                              symbol={pool.baseSymbol}
+                              address={pool.baseAddress}
+                              primarySrc={pool.baseImage}
+                              sizeClass="w-7 h-7"
+                            />
+                            <PoolTokenLogo
+                              symbol={pool.quoteSymbol}
+                              address={pool.quoteAddress}
+                              primarySrc={pool.quoteImage}
+                              sizeClass="w-6 h-6"
+                            />
                           </div>
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5 font-semibold text-[#0B0D12]">
@@ -583,24 +685,18 @@ export function AllInkPoolsExplorer({ onSelectForAddLp }: AllInkPoolsExplorerPro
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="flex items-center -space-x-2 shrink-0">
-                        {pool.baseImage ? (
-                          <img
-                            src={pool.baseImage}
-                            alt={pool.baseSymbol}
-                            className="w-7 h-7 rounded-full border-2 border-white object-cover bg-white"
-                          />
-                        ) : (
-                          <TokenAvatar symbol={pool.baseSymbol} size="sm" />
-                        )}
-                        {pool.quoteImage ? (
-                          <img
-                            src={pool.quoteImage}
-                            alt={pool.quoteSymbol}
-                            className="w-6 h-6 rounded-full border-2 border-white object-cover bg-white"
-                          />
-                        ) : (
-                          <StockBadge symbol={pool.quoteSymbol} size="sm" />
-                        )}
+                        <PoolTokenLogo
+                          symbol={pool.baseSymbol}
+                          address={pool.baseAddress}
+                          primarySrc={pool.baseImage}
+                          sizeClass="w-7 h-7"
+                        />
+                        <PoolTokenLogo
+                          symbol={pool.quoteSymbol}
+                          address={pool.quoteAddress}
+                          primarySrc={pool.quoteImage}
+                          sizeClass="w-6 h-6"
+                        />
                       </div>
                       <div className="min-w-0">
                         <div className="font-semibold text-sm text-[#0B0D12] truncate">
