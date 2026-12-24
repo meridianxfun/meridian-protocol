@@ -563,7 +563,7 @@ export function PoolsPage() {
           displaySymbol: isEth ? "ETH" : sym,
           name: sym,
           decimals,
-          category: "custom",
+          category: "crypto",
           isNativeEth: isEth,
         });
       };

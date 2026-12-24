@@ -239,7 +239,7 @@ export function AllInkPoolsExplorer({ onSelectForAddLp }: AllInkPoolsExplorerPro
           baseImage: existing.baseImage || tk.imageURI || undefined,
         });
       } else {
-        const tvlUsd = Math.max(tk.liquidityUsd || 0, 0);
+        const tvlUsd = Math.max(tk.anchorReserveUsd || tk.fdvUsd * 0.25 || 0, 0);
         const volume24hUsd = tk.volume24hUsd || 0;
         const estApr = tvlUsd > 50 ? ((volume24hUsd * 0.01 * 365) / tvlUsd) * 100 : 0;
         const isXStock = quoteSym.toLowerCase().endsWith("x") && quoteSym.toLowerCase().startsWith("w");
@@ -251,14 +251,14 @@ export function AllInkPoolsExplorer({ onSelectForAddLp }: AllInkPoolsExplorerPro
           baseAddress: tk.address,
           baseImage: tk.imageURI || undefined,
           quoteSymbol: quoteSym,
-          quoteAddress: tk.anchor,
+          quoteAddress: tk.anchorToken,
           dexName: "MERIDIAN · V4",
           dexId: "meridian-v4",
           feePct: 1.0,
           tvlUsd,
           volume24hUsd,
-          txns24h: tk.txCount || 0,
-          priceChange24h: tk.priceChange24h || 0,
+          txns24h: 0,
+          priceChange24h: 0,
           estApr,
           isMeridian: true,
           isXStock,
