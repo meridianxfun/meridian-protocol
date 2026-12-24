@@ -870,6 +870,11 @@ export function TokenDetailPage() {
                 </a>
               ))}
             </div>
+            {token.description && (
+              <p className="mt-2.5 text-xs sm:text-sm text-[#525866] leading-relaxed max-w-2xl">
+                {token.description}
+              </p>
+            )}
           </div>
         </div>
         <div className="text-right">
