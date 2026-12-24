@@ -32,6 +32,7 @@ import { ANCHOR_TOKEN_ABI, DEEP_FACTORY_ABI, MERIDIAN_STAKING_ABI, WETH_ABI } fr
 import { getChainById, getExplorerUrl } from "../config/chains";
 import { getPairTicker, getAnchorDecimals } from "../config/stocks";
 import { StockBadge, TokenAvatar, formatUsd, formatCompact, shortAddr } from "../components/Brand";
+import { PortfolioOverviewPanel } from "../components/PortfolioOverviewPanel";
 
 type ProfileTab = "defi" | "holdings" | "created" | "vaults" | "assets" | "send";
 
@@ -927,6 +928,17 @@ export function ProfilePage() {
           </Link>
         </div>
       </section>
+
+      {/* Portfolio Overview (Total Balance, Position Value/Pools/Fees/ETH, Balance Chart, PnL, Active Holdings, History, Your Pools) */}
+      <PortfolioOverviewPanel
+        userAddress={address}
+        ethBalance={nativeEth}
+        ethPriceUsd={ethPriceUsd}
+        lpPositions={lpPositions}
+        createdTokens={createdTokens}
+        launchpadHoldingsUsd={tokensUsd + vaultsUsd}
+        claimableFeesUsd={pendingRewardsUsd}
+      />
 
       {/* Edit Profile Modal */}
       {showEditProfile && (
